@@ -5,6 +5,8 @@ import react from '@vitejs/plugin-react';
 import { defineConfig, normalizePath } from 'vite';
 import { viteStaticCopy } from 'vite-plugin-static-copy';
 
+import { i18nVitePlugin } from './build-plugins/i18n.ts';
+
 const { getAbsoluteFSPath } = await import('swagger-ui-dist');
 const swaggerUiPath = getAbsoluteFSPath();
 const webappDir = fileURLToPath(new URL('./src/main/webapp/', import.meta.url));
@@ -14,6 +16,7 @@ const development = process.env.NODE_ENV !== 'production';
 const config = defineConfig({
   plugins: [
     react(),
+    i18nVitePlugin(),
     viteStaticCopy({
       targets: [
         {
@@ -74,10 +77,10 @@ const config = defineConfig({
     host: true,
     port: 9000,
     proxy: Object.fromEntries(
-      ['/api', '/services', '/management', '/v3/api-docs', '/h2-console'].map(res => [
+      ['/api', '/management', '/v3/api-docs', '/h2-console'].map(res => [
         res,
         {
-          target: 'http://localhost:8080',
+          target: 'http://127.0.0.1:8080',
         },
       ]),
     ),

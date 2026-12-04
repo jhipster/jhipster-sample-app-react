@@ -1,18 +1,13 @@
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TranslatorContext } from 'react-jhipster';
 
 import { configureStore } from '@reduxjs/toolkit';
 import { toast } from 'react-toastify';
 
-import {
-  INVALID_PASSWORD_TYPE,
-  MESSAGE_ALERT_HEADER_NAME,
-  MESSAGE_ERROR_HEADER_NAME,
-  MESSAGE_PARAM_HEADER_NAME,
-} from 'app/shared/jhipster/constants';
-import { ProblemWithMessageType } from 'app/shared/jhipster/problem-details';
+import { MESSAGE_ALERT_HEADER_NAME, MESSAGE_ERROR_HEADER_NAME, MESSAGE_PARAM_HEADER_NAME } from 'app/shared/jhipster/constants';
+import { CONSTRAINT_VIOLATION_TYPE, INVALID_PASSWORD_TYPE, PROBLEM_WITH_MESSAGE_TYPE } from 'app/shared/jhipster/error.constants';
 
-import notificationMiddleware from './notification-middleware';
+import notificationMiddleware, { getFieldErrorMessage } from './notification-middleware';
 
 vi.mock('react-toastify', () => ({
   toast: {
@@ -51,12 +46,12 @@ describe('Notification Middleware', () => {
       isAxiosError: true,
       response: {
         data: {
-          type: ProblemWithMessageType,
+          type: CONSTRAINT_VIOLATION_TYPE,
           title: 'Method argument not valid',
           status: 400,
           path: '/api/foos',
           message: 'error.validation',
-          fieldErrors: [{ objectName: 'foos', field: 'minField', message: 'Min' }],
+          fieldErrors: [{ objectName: 'foos', field: 'minField', message: 'must be greater than or equal to 1', code: 'Min' }],
         },
         status: 400,
         statusText: 'Bad Request',
@@ -173,13 +168,39 @@ describe('Notification Middleware', () => {
 
   beforeAll(() => {
     TranslatorContext.registerTranslations('en', {});
+    // As the application does, a missing key is not rendered as the given text.
+    TranslatorContext.setRenderInnerTextForMissingKeys(false);
   });
 
+  afterAll(() => {
+    TranslatorContext.setRenderInnerTextForMissingKeys(true);
+  });
+
+  // Translations unlike the default messages, so that a toast tells which key it used.
+  const translations = {
+    error: {
+      Size: 'Translated size of {{ fieldName }}',
+      http: { 403: 'Translated access denied' },
+      server: { not: { reachable: 'Translated server not reachable' } },
+      url: { not: { found: 'Translated not found' } },
+    },
+  };
+
+  /** Dispatches the action with the translations in the locale. */
+  const dispatchTranslated = action => {
+    const { locale } = TranslatorContext.context;
+    TranslatorContext.registerTranslations('en', translations);
+    TranslatorContext.setLocale('en');
+    try {
+      return store.dispatch(action);
+    } finally {
+      TranslatorContext.setLocale(locale as string);
+    }
+  };
   beforeEach(() => {
     store = makeStore();
-    vi.clearAllMocks();
     // ignore console errors
-    vi.spyOn(globalThis.console, 'error').mockImplementation();
+    vi.spyOn(globalThis.console, 'error').mockImplementation(() => {});
   });
 
   afterEach(() => {
@@ -208,18 +229,42 @@ describe('Notification Middleware', () => {
   });
 
   it('should trigger an error toast message and return error for 400 response code', () => {
-    expect(store.dispatch(VALIDATION_ERROR).error.response.data.message).toEqual('error.validation');
-    expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('error.Size'));
+    expect(dispatchTranslated(VALIDATION_ERROR).error.response.data.message).toEqual('error.validation');
+    expect(toast.error).toHaveBeenCalledWith('Translated size of minField');
   });
 
   it('should trigger an error toast message and return error for 404 response code', () => {
-    expect(store.dispatch(NOT_FOUND_ERROR).error.response.data.message).toEqual('Not found');
-    expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('error.url.not.found'));
+    expect(dispatchTranslated(NOT_FOUND_ERROR).error.response.data.message).toEqual('Not found');
+    expect(toast.error).toHaveBeenCalledWith('Translated not found');
   });
 
   it('should trigger an error toast message and return error for 0 response code', () => {
-    expect(store.dispatch(NO_SERVER_ERROR).error.response.status).toEqual(0);
-    expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('error.server.not.reachable'));
+    expect(dispatchTranslated(NO_SERVER_ERROR).error.response.status).toEqual(0);
+    expect(toast.error).toHaveBeenCalledWith('Translated server not reachable');
+  });
+
+  it('should not trigger a toast message for an entity not found, whose screen leaves for the page not found', () => {
+    store.dispatch({
+      type: 'foo/fetch_entity/rejected',
+      error: { isAxiosError: true, config: { url: 'api/foos/1' }, response: { status: 404, data: {} } },
+    });
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it('should trigger an access denied toast message for 403 response code', () => {
+    dispatchTranslated({
+      type: ERROR_TYPE,
+      error: { isAxiosError: true, config: { url: 'api/foos' }, response: { status: 403, data: '' } },
+    });
+    expect(toast.error).toHaveBeenCalledWith('Translated access denied');
+  });
+
+  it('should trigger an error toast message for a network error without response', () => {
+    dispatchTranslated({
+      type: ERROR_TYPE,
+      error: { isAxiosError: true, code: 'ERR_NETWORK', message: 'Network Error', config: { url: 'api/foos' } },
+    });
+    expect(toast.error).toHaveBeenCalledWith('Translated server not reachable');
   });
 
   it('should trigger an error toast message and return error for headers containing errors', () => {
@@ -233,7 +278,7 @@ describe('Notification Middleware', () => {
     expect(toast.success).not.toHaveBeenCalled();
   });
 
-  it('should trigger an error toast message and return error for 400 response code', () => {
+  it('should trigger an error toast message with the problem title and return error for 400 response code', () => {
     expect(store.dispatch(TITLE_ERROR).error.response.status).toEqual(400);
     expect(toast.error).toHaveBeenCalledWith('Incorrect password');
   });
@@ -249,7 +294,158 @@ describe('Notification Middleware', () => {
   });
 
   it('should trigger an error toast message and return error for unknown error', () => {
-    expect(store.dispatch(UNKNOWN_ERROR).error.isAxiosError).toEqual(true);
+    expect(store.dispatch(UNKNOWN_ERROR).error.isAxiosError).toBe(true);
     expect(toast.error).toHaveBeenCalledWith('Unknown error!');
+  });
+
+  it('should not trigger a toast message for headers without alert', () => {
+    store.dispatch({ type: SUCCESS_TYPE, payload: { headers: { expires: '0' } } });
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it('should trigger an error toast message for each invalid field', () => {
+    store.dispatch({
+      type: ERROR_TYPE,
+      error: {
+        isAxiosError: true,
+        response: {
+          status: 400,
+          data: {
+            type: CONSTRAINT_VIOLATION_TYPE,
+            message: 'error.validation',
+            fieldErrors: [{ objectName: 'foos', field: 'name', message: 'NotNull' }],
+          },
+        },
+      },
+    });
+    expect(toast.error).toHaveBeenCalledWith('name: NotNull');
+  });
+
+  it('should name the field of a user by the key of the user management', () => {
+    const { locale } = TranslatorContext.context;
+    TranslatorContext.registerTranslations('en', {
+      userManagement: { login: 'Login' },
+      error: { NotNull: 'Field {{ fieldName }} cannot be empty!' },
+    });
+    TranslatorContext.setLocale('en');
+    store.dispatch({
+      type: ERROR_TYPE,
+      error: {
+        isAxiosError: true,
+        response: {
+          status: 400,
+          data: {
+            type: CONSTRAINT_VIOLATION_TYPE,
+            message: 'error.validation',
+            fieldErrors: [{ objectName: 'userManagement', field: 'login', message: 'must not be null', code: 'NotNull' }],
+          },
+        },
+      },
+    });
+    TranslatorContext.setLocale(locale as string);
+    expect(toast.error).toHaveBeenCalledWith('Field Login cannot be empty!');
+  });
+
+  it('should trigger an error toast message for each invalid field of a constraint violation', () => {
+    store.dispatch({
+      type: ERROR_TYPE,
+      error: {
+        isAxiosError: true,
+        response: {
+          status: 400,
+          data: {
+            type: CONSTRAINT_VIOLATION_TYPE,
+            status: 400,
+            message: 'error.validation',
+            detail: 'Unexpected runtime exception',
+            fieldErrors: [
+              { objectName: 'foos', field: 'name', message: 'must not be null', code: 'NotNull' },
+              { objectName: 'foos', field: 'name', message: 'must match "^[A-Z].*$"', code: 'Pattern' },
+            ],
+          },
+        },
+      },
+    });
+    expect(toast.error).toHaveBeenCalledTimes(2);
+    expect(toast.error).toHaveBeenCalledWith('name: must not be null');
+    expect(toast.error).toHaveBeenCalledWith('name: must match "^[A-Z].*$"');
+  });
+
+  it('should give the field and the message of the server for a field error without translation', () => {
+    expect(getFieldErrorMessage({ objectName: 'foos', field: 'name', message: 'must match "^[A-Z].*$"', code: 'Pattern' })).toBe(
+      'name: must match "^[A-Z].*$"',
+    );
+  });
+
+  it('should trigger a success toast message for header messages', () => {
+    store.dispatch({ type: SUCCESS_TYPE, payload: { headers: { [MESSAGE_ALERT_HEADER_NAME]: 'A foo is created' } } });
+    expect(toast.success).toHaveBeenCalledWith('A foo is created');
+  });
+
+  it('should trigger an error toast message for header messages', () => {
+    store.dispatch({
+      type: ERROR_TYPE,
+      error: { isAxiosError: true, response: { status: 400, headers: { [MESSAGE_ERROR_HEADER_NAME]: 'A foo cannot be created' } } },
+    });
+    expect(toast.error).toHaveBeenCalledWith('A foo cannot be created');
+  });
+
+  it('should trigger an error toast message for the message of a problem', () => {
+    store.dispatch({
+      type: ERROR_TYPE,
+      error: {
+        isAxiosError: true,
+        response: { status: 400, data: { type: PROBLEM_WITH_MESSAGE_TYPE, status: 400, message: 'error.http.400', detail: 'Bad foo' } },
+      },
+    });
+    expect(toast.error).toHaveBeenCalledWith('Bad foo');
+  });
+
+  it('should trigger an error toast message for a validation failure without field errors', () => {
+    store.dispatch({
+      type: ERROR_TYPE,
+      error: {
+        isAxiosError: true,
+        response: {
+          status: 400,
+          data: { type: CONSTRAINT_VIOLATION_TYPE, status: 400, message: 'error.validation', detail: 'Validation failed', fieldErrors: [] },
+        },
+      },
+    });
+    expect(toast.error).toHaveBeenCalledWith('Validation failed');
+  });
+
+  it('should trigger an error toast message with the detail of a wrong password, whose message is the one of its status', () => {
+    store.dispatch({
+      type: ERROR_TYPE,
+      error: {
+        isAxiosError: true,
+        response: {
+          status: 400,
+          data: { type: INVALID_PASSWORD_TYPE, status: 400, message: 'error.http.400', detail: 'Incorrect password' },
+        },
+      },
+    });
+    expect(toast.error).toHaveBeenCalledWith('Incorrect password');
+  });
+
+  it('should not trigger an error toast message for the failures of the account', () => {
+    store.dispatch({ type: ERROR_TYPE, error: { isAxiosError: true, config: { url: 'api/account' }, response: { status: 500 } } });
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it('should trigger an error toast message for an error without a message', () => {
+    store.dispatch({ type: ERROR_TYPE, error: {} });
+    expect(toast.error).toHaveBeenCalledWith('Unknown error!');
+  });
+
+  it('should only log the failure of the account without a response', () => {
+    const log = vi.spyOn(globalThis.console, 'log').mockImplementation(() => undefined);
+    store.dispatch({
+      type: ERROR_TYPE,
+      error: { isAxiosError: true, message: 'Network Error', config: { url: 'api/account', method: 'get' } },
+    });
+    expect(log).toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
   });
 });

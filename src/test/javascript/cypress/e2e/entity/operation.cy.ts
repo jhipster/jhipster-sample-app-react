@@ -14,7 +14,7 @@ describe('Operation e2e test', () => {
   const operationPageUrl = '/operation';
   let username: string;
   let password: string;
-  const operationSample = { date: '2015-08-05T01:18:12.661Z', amount: 11128.01 };
+  const operationSample = { date: '2015-08-05T07:17:00.000Z', amount: 25838.97 };
 
   let operation;
 
@@ -77,9 +77,7 @@ describe('Operation e2e test', () => {
         cy.getEntityCreateUpdateHeading('Operation');
         cy.get(entityCreateSaveButtonSelector).should('exist');
         cy.get(entityCreateCancelButtonSelector).click();
-        cy.wait('@entitiesRequest').then(({ response }) => {
-          expect(response?.statusCode).to.equal(200);
-        });
+        cy.wait('@entitiesRequest').its('response.statusCode').should('eq', 200);
         cy.location('pathname').should('eq', operationPageUrl);
       });
     });
@@ -118,9 +116,7 @@ describe('Operation e2e test', () => {
         cy.get(entityDetailsButtonSelector).first().click();
         cy.getEntityDetailsHeading('operation');
         cy.get(entityDetailsBackButtonSelector).click();
-        cy.wait('@entitiesRequest').then(({ response }) => {
-          expect(response?.statusCode).to.equal(200);
-        });
+        cy.wait('@entitiesRequest').its('response.statusCode').should('eq', 200);
         cy.location('pathname').should('eq', operationPageUrl);
       });
 
@@ -129,9 +125,7 @@ describe('Operation e2e test', () => {
         cy.getEntityCreateUpdateHeading('Operation');
         cy.get(entityCreateSaveButtonSelector).should('exist');
         cy.get(entityCreateCancelButtonSelector).click();
-        cy.wait('@entitiesRequest').then(({ response }) => {
-          expect(response?.statusCode).to.equal(200);
-        });
+        cy.wait('@entitiesRequest').its('response.statusCode').should('eq', 200);
         cy.location('pathname').should('eq', operationPageUrl);
       });
 
@@ -139,26 +133,17 @@ describe('Operation e2e test', () => {
         cy.get(entityEditButtonSelector).first().click();
         cy.getEntityCreateUpdateHeading('Operation');
         cy.get(entityCreateSaveButtonSelector).click();
-        cy.wait('@entitiesRequest').then(({ response }) => {
-          expect(response?.statusCode).to.equal(200);
-        });
+        cy.wait('@entitiesRequest').its('response.statusCode').should('eq', 200);
         cy.location('pathname').should('eq', operationPageUrl);
       });
 
       it('last delete button click should delete instance of Operation', () => {
-        cy.intercept('GET', '/api/operations/*').as('dialogDeleteRequest');
         cy.get(entityDeleteButtonSelector).last().click();
-        cy.wait('@dialogDeleteRequest');
         cy.getEntityDeleteDialogHeading('operation').should('exist');
         cy.get(entityConfirmDeleteButtonSelector).click();
-        cy.wait('@deleteEntityRequest').then(({ response }) => {
-          expect(response?.statusCode).to.equal(204);
-        });
-        cy.wait('@entitiesRequest').then(({ response }) => {
-          expect(response?.statusCode).to.equal(200);
-        });
+        cy.wait('@deleteEntityRequest').its('response.statusCode').should('eq', 204);
+        cy.wait('@entitiesRequest').its('response.statusCode').should('eq', 200);
         cy.location('pathname').should('eq', operationPageUrl);
-
         operation = undefined;
       });
     });
@@ -172,15 +157,15 @@ describe('Operation e2e test', () => {
     });
 
     it('should create an instance of Operation', () => {
-      cy.get(`[data-cy="date"]`).type('2015-08-05T09:57');
+      cy.get(`[data-cy="date"]`).type('2015-08-05T08:10', { parseSpecialCharSequences: false });
       cy.get(`[data-cy="date"]`).blur();
-      cy.get(`[data-cy="date"]`).should('have.value', '2015-08-05T09:57');
+      cy.get(`[data-cy="date"]`).should('have.value', '2015-08-05T08:10');
 
-      cy.get(`[data-cy="description"]`).type('now boohoo');
-      cy.get(`[data-cy="description"]`).should('have.value', 'now boohoo');
+      cy.get(`[data-cy="description"]`).type('assist during gallery', { parseSpecialCharSequences: false });
+      cy.get(`[data-cy="description"]`).should('have.value', 'assist during gallery');
 
-      cy.get(`[data-cy="amount"]`).type('11311.42');
-      cy.get(`[data-cy="amount"]`).should('have.value', '11311.42');
+      cy.get(`[data-cy="amount"]`).type('5429.12', { parseSpecialCharSequences: false });
+      cy.get(`[data-cy="amount"]`).should('have.value', '5429.12');
 
       cy.get(entityCreateSaveButtonSelector).click();
 
@@ -188,9 +173,7 @@ describe('Operation e2e test', () => {
         expect(response?.statusCode).to.equal(201);
         operation = response.body;
       });
-      cy.wait('@entitiesRequest').then(({ response }) => {
-        expect(response?.statusCode).to.equal(200);
-      });
+      cy.wait('@entitiesRequest').its('response.statusCode').should('eq', 200);
       cy.location('pathname').should('eq', operationPageUrl);
     });
   });

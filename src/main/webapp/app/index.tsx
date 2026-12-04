@@ -1,8 +1,5 @@
-import React from 'react';
-
 import { createRoot } from 'react-dom/client';
 import { Provider } from 'react-redux';
-import { bindActionCreators } from 'redux';
 
 import AppComponent from 'app/app';
 import setupAxiosInterceptors from 'app/config/axios-interceptor';
@@ -16,8 +13,7 @@ const store = getStore();
 // Load the translations before rendering.
 await registerLocale(store);
 
-const actions = bindActionCreators({ clearAuthentication }, store.dispatch);
-setupAxiosInterceptors(() => actions.clearAuthentication('login.error.unauthorized'));
+setupAxiosInterceptors(() => store.dispatch(clearAuthentication('login.messages.error.sessionExpired')));
 
 loadIcons();
 

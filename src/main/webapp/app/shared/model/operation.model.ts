@@ -1,15 +1,8 @@
-import dayjs from 'dayjs';
+import type { RestOperation } from 'app/entities/operation/operation.rest.model';
 
-import { IBankAccount } from 'app/shared/model/bank-account.model';
-import { ILabel } from 'app/shared/model/label.model';
-
-export interface IOperation {
-  id?: number;
-  date?: dayjs.Dayjs;
-  description?: string | null;
-  amount?: number;
-  bankAccount?: IBankAccount | null;
-  labels?: ILabel[] | null;
-}
+/**
+ * The Operation entity of the client: the one the REST API sends, its fields optional while it is edited.
+ */
+export type IOperation = Partial<RestOperation>;
 
 export const defaultValue: Readonly<IOperation> = {};

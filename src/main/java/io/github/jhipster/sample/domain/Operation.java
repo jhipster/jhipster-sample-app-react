@@ -151,10 +151,7 @@ public class Operation implements Serializable {
         if (this == o) {
             return true;
         }
-        if (!(o instanceof Operation)) {
-            return false;
-        }
-        return getId() != null && getId().equals(((Operation) o).getId());
+        return o instanceof Operation other && getId() != null && getId().equals(other.getId());
     }
 
     @Override

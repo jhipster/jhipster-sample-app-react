@@ -1,10 +1,8 @@
-import { IUser } from 'app/shared/model/user.model';
+import type { RestBankAccount } from 'app/entities/bank-account/bank-account.rest.model';
 
-export interface IBankAccount {
-  id?: number;
-  name?: string;
-  balance?: number;
-  user?: IUser | null;
-}
+/**
+ * The BankAccount entity of the client: the one the REST API sends, its fields optional while it is edited.
+ */
+export type IBankAccount = Partial<RestBankAccount>;
 
 export const defaultValue: Readonly<IBankAccount> = {};

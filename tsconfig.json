@@ -1,6 +1,6 @@
 {
   "compilerOptions": {
-    "jsx": "react",
+    "jsx": "react-jsx",
     "target": "es2024",
     "module": "esnext",
     "moduleResolution": "bundler",
@@ -17,8 +17,7 @@
     "checkJs": false,
     "paths": {
       "app/*": ["./src/main/webapp/app/*"]
-    },
-    "importHelpers": true
+    }
   },
   "include": ["src/main/webapp/app"],
   "exclude": ["node_modules", "**/*.spec.ts", "**/*.spec.tsx", "vitest.config.ts"],

@@ -1,18 +1,10 @@
-import './footer.scss';
-
-import React from 'react';
-import { Col, Row } from 'react-bootstrap';
 import { Translate } from 'react-jhipster';
 
 const Footer = () => (
-  <div className="footer page-content">
-    <Row>
-      <Col md="12">
-        <p>
-          <Translate contentKey="footer">Your footer</Translate>
-        </p>
-      </Col>
-    </Row>
+  <div className="footer">
+    <p>
+      <Translate contentKey="footer">This is your footer</Translate>
+    </p>
   </div>
 );
 

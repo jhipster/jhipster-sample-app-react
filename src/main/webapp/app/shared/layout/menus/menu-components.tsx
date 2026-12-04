@@ -1,15 +1,15 @@
-import React from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { Dropdown, DropdownMenu, DropdownToggle, Nav } from 'react-bootstrap';
 
 import { IconProp } from '@fortawesome/fontawesome-svg-core';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 
 export interface INavDropdown {
-  children: React.ReactNode;
+  children: ReactNode;
   icon: IconProp;
   name?: string;
   id?: string;
-  style?: React.CSSProperties;
+  style?: CSSProperties;
   'data-cy'?: string;
 }
 

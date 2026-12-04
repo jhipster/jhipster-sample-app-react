@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { Storage } from 'react-jhipster';
 
 import { configureStore, createReducer } from '@reduxjs/toolkit';
 import axios from 'axios';
@@ -9,14 +8,15 @@ import authentication, {
   authError,
   authenticate,
   clearAuth,
-  clearAuthToken,
   clearAuthentication,
   getAccount,
+  getSession,
   initialState,
   login,
   logout,
   logoutSession,
 } from 'app/shared/reducers/authentication';
+import locale from 'app/shared/reducers/locale';
 
 describe('Authentication reducer tests', () => {
   function isAccountEmpty(state): boolean {
@@ -32,7 +32,6 @@ describe('Authentication reducer tests', () => {
         errorMessage: null, // Errors returned from server side
         loginSuccess: false,
         loginError: false, // Errors returned from server side
-        showModalLogin: false,
         redirectMessage: null,
       });
       expect(isAccountEmpty(toTest)).toBe(true);
@@ -57,7 +56,6 @@ describe('Authentication reducer tests', () => {
         loading: false,
         loginError: false,
         loginSuccess: true,
-        showModalLogin: false,
       });
     });
 
@@ -89,7 +87,6 @@ describe('Authentication reducer tests', () => {
 
       expect(toTest).toMatchObject({
         errorMessage: error.message,
-        showModalLogin: true,
         loginError: true,
       });
       expect(isAccountEmpty(toTest)).toBe(true);
@@ -102,7 +99,6 @@ describe('Authentication reducer tests', () => {
       expect(toTest).toMatchObject({
         loading: false,
         isAuthenticated: false,
-        showModalLogin: true,
         errorMessage: error.message,
       });
       expect(isAccountEmpty(toTest)).toBe(true);
@@ -117,14 +113,13 @@ describe('Authentication reducer tests', () => {
         isAuthenticated: false,
         loginSuccess: false,
         loginError: false,
-        showModalLogin: true,
         errorMessage: null,
         redirectMessage: null,
       });
       expect(isAccountEmpty(toTest)).toBe(true);
     });
 
-    it('should properly define an error message and change the current state to display the login modal', () => {
+    it('should properly define an error message', () => {
       const message = 'redirect me please';
       const toTest = authentication(undefined, authError(message));
       expect(toTest).toMatchObject({
@@ -132,7 +127,6 @@ describe('Authentication reducer tests', () => {
         isAuthenticated: false,
         loginSuccess: false,
         loginError: false,
-        showModalLogin: true,
         errorMessage: null,
         redirectMessage: message,
       });
@@ -143,7 +137,6 @@ describe('Authentication reducer tests', () => {
       const toTest = authentication({ ...initialState, isAuthenticated: true }, clearAuth());
       expect(toTest).toMatchObject({
         loading: false,
-        showModalLogin: true,
         isAuthenticated: false,
       });
     });
@@ -180,16 +173,50 @@ describe('Authentication reducer tests', () => {
       expect(store.getState()).toEqual([expect.any(Object), expect.objectContaining(logoutSession())]);
     });
 
+    it('sets the language of the account on getSession', async () => {
+      axios.get = vi.fn().mockResolvedValue({ data: { activated: true, langKey: 'en' } });
+      const sessionStore = configureStore({
+        reducer: { authentication, locale },
+        preloadedState: { locale: { ...locale(undefined, { type: '' }), loadedKeys: ['en'] } },
+      });
+
+      sessionStore.dispatch(getSession());
+
+      await vi.waitFor(() => expect(sessionStore.getState().locale.currentLocale).toBe('en'));
+    });
+
     it('dispatches CLEAR_AUTH actions', async () => {
       await store.dispatch(clearAuthentication('message'));
-      expect(store.getState()).toEqual([expect.any(Object), expect.objectContaining(authError('message')), clearAuth()]);
+      expect(store.getState()).toEqual([expect.any(Object), clearAuth()]);
+    });
+
+    it('keeps the expired session message on consecutive 401', () => {
+      const sessionStore = configureStore({
+        reducer: { authentication },
+        preloadedState: { authentication: { ...initialState, isAuthenticated: true } },
+      });
+
+      sessionStore.dispatch(clearAuthentication('login.messages.error.sessionExpired'));
+      // A later 401 of a session already cleared does not tell its own message.
+      sessionStore.dispatch(clearAuthentication('login.messages.error.later'));
+
+      expect(sessionStore.getState().authentication).toMatchObject({
+        isAuthenticated: false,
+        redirectMessage: 'login.messages.error.sessionExpired',
+      });
+    });
+
+    it('tells that an authenticated session expired', () => {
+      const dispatchSpy = vi.fn();
+      clearAuthentication('message')(dispatchSpy, () => ({ authentication: { isAuthenticated: true } }));
+      expect(dispatchSpy).toHaveBeenCalledWith(authError('message'));
     });
 
     it('dispatches LOGIN, GET_SESSION and SET_LOCALE success and request actions', async () => {
       const loginResponse = { headers: { authorization: 'auth' } };
       axios.post = vi.fn().mockResolvedValue(loginResponse);
 
-      const result = await authenticate('test', 'test')(dispatch, getState, extra);
+      const result = await authenticate({ username: 'test', password: 'test' })(dispatch, getState, extra);
 
       expect(dispatch).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -200,7 +227,7 @@ describe('Authentication reducer tests', () => {
       expect(authenticate.fulfilled.match(result)).toBe(true);
     });
   });
-  describe('clearAuthToken', () => {
+  describe('logout', () => {
     let store;
     const reducer = createReducer({ authentication: { account: { langKey: 'en' } } }, builder => {
       builder.addDefaultCase(() => {});
@@ -210,27 +237,39 @@ describe('Authentication reducer tests', () => {
         reducer,
       });
     });
-    it('clears the session token on clearAuthToken', async () => {
+    it('clears the session token on logout', async () => {
       const loginResponse = { headers: { authorization: 'Bearer TestToken' } };
       axios.post = vi.fn().mockResolvedValue(loginResponse);
 
-      await store.dispatch(login('test', 'test'));
-      expect(Storage.session.get(AUTHENTICATION_TOKEN_KEY)).toBe('TestToken');
-      expect(Storage.local.get(AUTHENTICATION_TOKEN_KEY)).toBeUndefined();
-      clearAuthToken();
-      expect(Storage.session.get(AUTHENTICATION_TOKEN_KEY)).toBeUndefined();
-      expect(Storage.local.get(AUTHENTICATION_TOKEN_KEY)).toBeUndefined();
+      await store.dispatch(login({ username: 'test', password: 'test' }));
+      expect(sessionStorage.getItem(AUTHENTICATION_TOKEN_KEY)).toBe('TestToken');
+      expect(localStorage.getItem(AUTHENTICATION_TOKEN_KEY)).toBeNull();
+      await store.dispatch(logout());
+      expect(sessionStorage.getItem(AUTHENTICATION_TOKEN_KEY)).toBeNull();
+      expect(localStorage.getItem(AUTHENTICATION_TOKEN_KEY)).toBeNull();
     });
-    it('clears the local storage token on clearAuthToken', async () => {
+    it('clears the local storage token on logout', async () => {
       const loginResponse = { headers: { authorization: 'Bearer TestToken' } };
       axios.post = vi.fn().mockResolvedValue(loginResponse);
 
-      await store.dispatch(login('user', 'user', true));
-      expect(Storage.session.get(AUTHENTICATION_TOKEN_KEY)).toBeUndefined();
-      expect(Storage.local.get(AUTHENTICATION_TOKEN_KEY)).toBe('TestToken');
-      clearAuthToken();
-      expect(Storage.session.get(AUTHENTICATION_TOKEN_KEY)).toBeUndefined();
-      expect(Storage.local.get(AUTHENTICATION_TOKEN_KEY)).toBeUndefined();
+      await store.dispatch(login({ username: 'user', password: 'user', rememberMe: true }));
+      expect(sessionStorage.getItem(AUTHENTICATION_TOKEN_KEY)).toBeNull();
+      expect(localStorage.getItem(AUTHENTICATION_TOKEN_KEY)).toBe('TestToken');
+      await store.dispatch(logout());
+      expect(sessionStorage.getItem(AUTHENTICATION_TOKEN_KEY)).toBeNull();
+      expect(localStorage.getItem(AUTHENTICATION_TOKEN_KEY)).toBeNull();
+    });
+    it('keeps no token when the login does not give one', async () => {
+      store = configureStore({
+        reducer: createReducer({ authentication: { account: {} } }, builder => {
+          builder.addDefaultCase(() => {});
+        }),
+      });
+      axios.post = vi.fn().mockResolvedValue({ headers: {} });
+
+      await store.dispatch(login({ username: 'test', password: 'test' }));
+      expect(sessionStorage.getItem(AUTHENTICATION_TOKEN_KEY)).toBeNull();
+      expect(localStorage.getItem(AUTHENTICATION_TOKEN_KEY)).toBeNull();
     });
   });
 });

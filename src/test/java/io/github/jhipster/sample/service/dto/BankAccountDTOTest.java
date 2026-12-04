@@ -2,7 +2,7 @@ package io.github.jhipster.sample.service.dto;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.github.jhipster.sample.web.rest.TestUtil;
+import io.github.jhipster.sample.test.util.TestUtil;
 import org.junit.jupiter.api.Test;
 
 class BankAccountDTOTest {

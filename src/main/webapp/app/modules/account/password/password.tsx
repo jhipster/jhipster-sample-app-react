@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button, Col, Row } from 'react-bootstrap';
 import { Translate, ValidatedField, ValidatedForm, translate } from 'react-jhipster';
 
 import { toast } from 'react-toastify';
 
 import { useAppDispatch, useAppSelector } from 'app/config/store';
+import PageTitle from 'app/shared/layout/page-title';
 import PasswordStrengthBar from 'app/shared/layout/password/password-strength-bar';
 import { getSession } from 'app/shared/reducers/authentication';
 
@@ -43,6 +44,7 @@ export const PasswordPage = () => {
 
   return (
     <div>
+      <PageTitle title={translate('global.menu.account.password')} />
       <Row className="justify-content-center">
         <Col md="8">
           <h2 id="password-title">

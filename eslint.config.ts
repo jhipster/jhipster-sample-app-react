@@ -1,5 +1,7 @@
 import eslint from '@eslint/js';
 import react from '@eslint-react/eslint-plugin';
+import stylistic from '@stylistic/eslint-plugin';
+import vitest from '@vitest/eslint-plugin';
 import { defineConfig } from 'eslint/config';
 import cypress from 'eslint-plugin-cypress';
 import prettier from 'eslint-plugin-prettier/recommended';
@@ -27,17 +29,19 @@ export default defineConfig(
   {
     files: ['src/main/webapp/**/*.{ts,tsx}'],
     extends: [...tseslint.configs.recommendedTypeChecked, react.configs['recommended-type-checked']],
+    plugins: {
+      '@stylistic': stylistic,
+    },
     languageOptions: {
       globals: {
         ...globals.browser,
       },
       parserOptions: {
-        project: ['./tsconfig.json', './tsconfig.vitest.json'],
+        projectService: true,
       },
     },
     rules: {
       '@eslint-react/exhaustive-deps': 'off',
-      '@eslint-react/use-state': 'off',
       '@eslint-react/rules-of-hooks': 'off',
       '@eslint-react/set-state-in-effect': 'off',
       '@eslint-react/no-array-index-key': 'off',
@@ -47,26 +51,21 @@ export default defineConfig(
           default: ['static-field', 'instance-field', 'constructor', 'static-method', 'instance-method'],
         },
       ],
-      '@typescript-eslint/explicit-member-accessibility': 'off',
-      '@typescript-eslint/explicit-function-return-type': 'off',
       '@typescript-eslint/no-explicit-any': 'off',
       '@typescript-eslint/no-unsafe-argument': 'off',
       '@typescript-eslint/no-unsafe-return': 'off',
       '@typescript-eslint/no-unsafe-member-access': 'off',
       '@typescript-eslint/no-unsafe-call': 'off',
       '@typescript-eslint/no-unsafe-assignment': 'off',
-      '@typescript-eslint/explicit-module-boundary-types': 'off',
       '@typescript-eslint/restrict-template-expressions': 'off',
       '@typescript-eslint/restrict-plus-operands': 'off',
       '@typescript-eslint/no-floating-promises': 'off',
-      '@typescript-eslint/interface-name-prefix': 'off',
-      '@typescript-eslint/no-empty-function': 'off',
       '@typescript-eslint/unbound-method': 'off',
       '@typescript-eslint/no-unnecessary-type-assertion': 'off',
       '@typescript-eslint/array-type': 'error',
       '@typescript-eslint/no-misused-promises': 'off',
       '@typescript-eslint/no-shadow': 'error',
-      'spaced-comment': ['warn', 'always'],
+      '@stylistic/spaced-comment': ['warn', 'always'],
       'guard-for-in': 'error',
       'no-labels': 'error',
       'no-caller': 'error',
@@ -75,20 +74,18 @@ export default defineConfig(
       'no-new-wrappers': 'error',
       'no-eval': 'error',
       'no-new': 'error',
-      'no-var': 'error',
       radix: 'error',
       eqeqeq: ['error', 'always', { null: 'ignore' }],
-      'prefer-const': 'error',
       'object-shorthand': ['error', 'always', { avoidExplicitReturnArrows: true }],
       'default-case': 'error',
       complexity: ['warn', 40],
-      'no-invalid-this': 'off',
     },
   },
   {
-    files: ['src/main/webapp/**/*.spec.ts'],
+    files: ['src/main/webapp/**/*.spec.{ts,tsx}'],
+    extends: [vitest.configs.recommended],
     rules: {
-      '@typescript-eslint/no-empty-function': 'off',
+      'vitest/expect-expect': ['error', { assertFunctionNames: ['expect*'] }],
     },
   },
   {

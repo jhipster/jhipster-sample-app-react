@@ -1,13 +1,13 @@
-import React, { useEffect } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Button, Col, Row } from 'react-bootstrap';
 import { Translate, ValidatedField, ValidatedForm, translate } from 'react-jhipster';
 import { Link, useNavigate, useParams } from 'react-router';
 
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 
+import { getFieldErrorMessage } from 'app/config/notification-middleware';
 import { useAppDispatch, useAppSelector } from 'app/config/store';
-import { getEntities as getOperations } from 'app/entities/operation/operation.reducer';
-import { mapIdList } from 'app/shared/util/entity-utils';
+import { leaveWhenNotFound } from 'app/shared/util/entity-utils';
 
 import { createEntity, getEntity, reset, updateEntity } from './label.reducer';
 
@@ -19,11 +19,21 @@ export const LabelUpdate = () => {
   const { id } = useParams<'id'>();
   const isNew = id === undefined;
 
-  const operations = useAppSelector(state => state.operation.entities);
   const labelEntity = useAppSelector(state => state.label.entity);
   const loading = useAppSelector(state => state.label.loading);
   const updating = useAppSelector(state => state.label.updating);
   const updateSuccess = useAppSelector(state => state.label.updateSuccess);
+  const fieldErrors = useAppSelector(state => state.label.fieldErrors);
+  // The fields changed since the server refused them, whose rules show again.
+  const [changedFields, setChangedFields] = useState<string[]>([]);
+  // A field the server refused is marked invalid, with the message of its error, until its value changes.
+  const serverErrorProps = (name: string) => {
+    const fieldError = changedFields.includes(name) ? undefined : fieldErrors?.find(({ field }) => field === name);
+    return {
+      error: fieldError ? { type: 'server', message: getFieldErrorMessage(fieldError) } : undefined,
+      onChange: () => setChangedFields(fields => [...fields, name]),
+    };
+  };
 
   const handleClose = () => {
     navigate('/label');
@@ -33,10 +43,8 @@ export const LabelUpdate = () => {
     if (isNew) {
       dispatch(reset());
     } else {
-      dispatch(getEntity(id));
+      dispatch(getEntity(id)).unwrap().catch(leaveWhenNotFound(navigate));
     }
-
-    dispatch(getOperations({}));
   }, []);
 
   useEffect(() => {
@@ -46,14 +54,11 @@ export const LabelUpdate = () => {
   }, [updateSuccess]);
 
   const saveEntity = values => {
-    if (values.id !== undefined && typeof values.id !== 'number') {
-      values.id = Number(values.id);
-    }
+    setChangedFields([]);
 
     const entity = {
       ...labelEntity,
       ...values,
-      operations: mapIdList(values.operations),
     };
 
     if (isNew) {
@@ -63,13 +68,16 @@ export const LabelUpdate = () => {
     }
   };
 
-  const defaultValues = () =>
-    isNew
-      ? {}
-      : {
-          ...labelEntity,
-          operations: labelEntity?.operations?.map(e => e.id.toString()),
-        };
+  // The values change with the record only: the form is filled again only then.
+  const defaultValues = useMemo(
+    () =>
+      isNew
+        ? {}
+        : {
+            ...labelEntity,
+          },
+    [isNew, labelEntity],
+  );
 
   return (
     <div>
@@ -85,7 +93,7 @@ export const LabelUpdate = () => {
           {loading ? (
             <p>Loading...</p>
           ) : (
-            <ValidatedForm mode="all" defaultValues={defaultValues()} onSubmit={saveEntity}>
+            <ValidatedForm mode="all" defaultValues={defaultValues} onSubmit={saveEntity}>
               {!isNew && (
                 <ValidatedField
                   name="id"
@@ -101,39 +109,21 @@ export const LabelUpdate = () => {
                 id="label-label"
                 name="label"
                 data-cy="label"
+                {...serverErrorProps('label')}
                 type="text"
                 validate={{
                   required: { value: true, message: translate('entity.validation.required') },
                   minLength: { value: 3, message: translate('entity.validation.minlength', { min: 3 }) },
                 }}
               />
-              <ValidatedField
-                label={translate('jhipsterSampleApplicationReactApp.label.operation')}
-                id="label-operation"
-                data-cy="operation"
-                type="select"
-                multiple
-                name="operations"
-              >
-                <option value="" key="0" />
-                {operations
-                  ? operations.map(otherEntity => (
-                      <option value={otherEntity.id} key={otherEntity.id}>
-                        {otherEntity.id}
-                      </option>
-                    ))
-                  : null}
-              </ValidatedField>
-              <Button as={Link as any} id="cancel-save" data-cy="entityCreateCancelButton" to="/label" replace variant="info">
-                <FontAwesomeIcon icon="arrow-left" />
+              <Link id="cancel-save" data-cy="entityCreateCancelButton" to="/label" replace className="btn btn-secondary">
+                <FontAwesomeIcon icon="ban" />
                 &nbsp;
-                <span className="d-none d-md-inline">
-                  <Translate contentKey="entity.action.back">Back</Translate>
-                </span>
-              </Button>
+                <Translate contentKey="entity.action.cancel">Cancel</Translate>
+              </Link>
               &nbsp;
               <Button variant="primary" id="save-entity" data-cy="entityCreateSaveButton" type="submit" disabled={updating}>
-                <FontAwesomeIcon icon="save" />
+                <FontAwesomeIcon icon="floppy-disk" />
                 &nbsp;
                 <Translate contentKey="entity.action.save">Save</Translate>
               </Button>

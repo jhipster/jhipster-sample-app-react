@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import { useEffect } from 'react';
 import { Button, Col, Row } from 'react-bootstrap';
 import { Translate, ValidatedField, ValidatedForm, isEmail, translate } from 'react-jhipster';
 
@@ -6,6 +6,7 @@ import { toast } from 'react-toastify';
 
 import { useAppDispatch, useAppSelector } from 'app/config/store';
 import { languages, locales } from 'app/config/translation';
+import PageTitle from 'app/shared/layout/page-title';
 import { getSession } from 'app/shared/reducers/authentication';
 
 import { reset, saveAccountSettings } from './settings.reducer';
@@ -39,6 +40,7 @@ export const SettingsPage = () => {
 
   return (
     <div>
+      <PageTitle title={translate('global.menu.account.settings')} />
       <Row className="justify-content-center">
         <Col md="8">
           <h2 id="settings-title">
@@ -53,8 +55,6 @@ export const SettingsPage = () => {
               id="firstName"
               placeholder={translate('settings.form.firstname.placeholder')}
               validate={{
-                required: { value: true, message: translate('settings.messages.validate.firstname.required') },
-                minLength: { value: 1, message: translate('settings.messages.validate.firstname.minlength') },
                 maxLength: { value: 50, message: translate('settings.messages.validate.firstname.maxlength') },
               }}
               data-cy="firstname"
@@ -65,8 +65,6 @@ export const SettingsPage = () => {
               id="lastName"
               placeholder={translate('settings.form.lastname.placeholder')}
               validate={{
-                required: { value: true, message: translate('settings.messages.validate.lastname.required') },
-                minLength: { value: 1, message: translate('settings.messages.validate.lastname.minlength') },
                 maxLength: { value: 50, message: translate('settings.messages.validate.lastname.maxlength') },
               }}
               data-cy="lastname"
@@ -79,7 +77,7 @@ export const SettingsPage = () => {
               validate={{
                 required: { value: true, message: translate('global.messages.validate.email.required') },
                 minLength: { value: 5, message: translate('global.messages.validate.email.minlength') },
-                maxLength: { value: 254, message: translate('global.messages.validate.email.maxlength') },
+                maxLength: { value: 191, message: translate('global.messages.validate.email.maxlength') },
                 validate: v => isEmail(v) || translate('global.messages.validate.email.invalid'),
               }}
               data-cy="email"

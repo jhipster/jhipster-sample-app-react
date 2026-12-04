@@ -1,4 +1,4 @@
-import React from 'react';
+import type { ReactNode } from 'react';
 import { Translate } from 'react-jhipster';
 import { Navigate, PathRouteProps, useLocation } from 'react-router';
 
@@ -7,7 +7,7 @@ import ErrorBoundary from 'app/shared/error/error-boundary';
 
 interface IOwnProps extends PathRouteProps {
   hasAnyAuthorities?: string[];
-  children: React.ReactNode;
+  children: ReactNode;
 }
 
 const PrivateRoute = ({ children, hasAnyAuthorities = [], ...rest }: IOwnProps) => {
@@ -39,19 +39,10 @@ const PrivateRoute = ({ children, hasAnyAuthorities = [], ...rest }: IOwnProps) 
     );
   }
 
-  return (
-    <Navigate
-      to={{
-        pathname: '/login',
-        search: pageLocation.search,
-      }}
-      replace
-      state={{ from: pageLocation }}
-    />
-  );
+  return <Navigate to="/login" replace state={{ from: pageLocation }} />;
 };
 
-export const hasAnyAuthority = (authorities: string[], hasAnyAuthorities: string[]) => {
+export const hasAnyAuthority = (authorities: string[] | null | undefined, hasAnyAuthorities: string[]) => {
   if (authorities && authorities.length !== 0) {
     if (hasAnyAuthorities.length === 0) {
       return true;

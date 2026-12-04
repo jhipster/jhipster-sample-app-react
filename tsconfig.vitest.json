@@ -3,7 +3,7 @@
   "exclude": [],
   "compilerOptions": {
     "composite": true,
-    "lib": [],
-    "types": ["node", "jsdom"]
+    "tsBuildInfoFile": "./target/tsconfig.vitest.tsbuildinfo",
+    "types": ["node"]
   }
 }

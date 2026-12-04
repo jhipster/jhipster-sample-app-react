@@ -1,4 +1,4 @@
-import React, { useLayoutEffect } from 'react';
+import { useEffect } from 'react';
 
 import { useAppDispatch, useAppSelector } from 'app/config/store';
 import { logout } from 'app/shared/reducers/authentication';
@@ -7,11 +7,11 @@ export const Logout = () => {
   const authentication = useAppSelector(state => state.authentication);
   const dispatch = useAppDispatch();
 
-  useLayoutEffect(() => {
+  useEffect(() => {
     dispatch(logout());
   }, [dispatch]);
 
-  useLayoutEffect(() => {
+  useEffect(() => {
     if (authentication.logoutUrl) {
       globalThis.location.href = authentication.logoutUrl;
     } else if (!authentication.isAuthenticated) {

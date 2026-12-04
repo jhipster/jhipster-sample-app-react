@@ -1,6 +1,5 @@
 import './password-strength-bar.scss';
 
-import React from 'react';
 import { Translate } from 'react-jhipster';
 
 export interface IPasswordStrengthBarProps {
@@ -64,7 +63,7 @@ export const PasswordStrengthBar = ({ password }: IPasswordStrengthBarProps) => 
   const points = getPoints(strength);
 
   return (
-    <div id="strength">
+    <div id="strength" className="mb-3">
       <small>
         <Translate contentKey="global.messages.validate.newpassword.strength">Password strength:</Translate>
       </small>

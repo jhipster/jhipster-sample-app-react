@@ -1,23 +1,24 @@
 import './home.scss';
 
-import React from 'react';
 import { Alert, Col, Row } from 'react-bootstrap';
-import { Translate } from 'react-jhipster';
+import { Translate, translate } from 'react-jhipster';
 import { Link } from 'react-router';
 
 import { useAppSelector } from 'app/config/store';
+import PageTitle from 'app/shared/layout/page-title';
 
 export const Home = () => {
   const account = useAppSelector(state => state.authentication.account);
 
   return (
     <Row>
+      <PageTitle title={translate('home.title')} />
       <Col md="3" className="pad">
         <span className="hipster rounded" />
       </Col>
       <Col md="9">
         <h1 className="display-4">
-          <Translate contentKey="home.title">Welcome, Java Hipster!</Translate>
+          <Translate contentKey="home.title">Welcome, Java Hipster!</Translate> (Jhipster Sample Application React)
         </h1>
         <p className="lead">
           <Translate contentKey="home.subtitle">This is your homepage</Translate>
@@ -88,7 +89,7 @@ export const Home = () => {
         <p>
           <Translate contentKey="home.like">If you like JHipster, do not forget to give us a star on</Translate>{' '}
           <a href="https://github.com/jhipster/generator-jhipster" target="_blank" rel="noopener noreferrer">
-            GitHub
+            <Translate contentKey="home.github">GitHub</Translate>
           </a>
           !
         </p>

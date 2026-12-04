@@ -1,10 +1,11 @@
-import React, { useEffect } from 'react';
+import { useEffect } from 'react';
 import { Alert, Button, Col, Row } from 'react-bootstrap';
 import { Translate, ValidatedField, ValidatedForm, isEmail, translate } from 'react-jhipster';
 
 import { toast } from 'react-toastify';
 
 import { useAppDispatch, useAppSelector } from 'app/config/store';
+import PageTitle from 'app/shared/layout/page-title';
 import { handlePasswordResetInit, reset } from '../password-reset.reducer';
 
 export const PasswordResetInit = () => {
@@ -31,6 +32,7 @@ export const PasswordResetInit = () => {
 
   return (
     <div>
+      <PageTitle title={translate('global.menu.account.password')} />
       <Row className="justify-content-center">
         <Col md="8">
           <h1>
@@ -50,7 +52,7 @@ export const PasswordResetInit = () => {
               validate={{
                 required: { value: true, message: translate('global.messages.validate.email.required') },
                 minLength: { value: 5, message: translate('global.messages.validate.email.minlength') },
-                maxLength: { value: 254, message: translate('global.messages.validate.email.maxlength') },
+                maxLength: { value: 191, message: translate('global.messages.validate.email.maxlength') },
                 validate: v => isEmail(v) || translate('global.messages.validate.email.invalid'),
               }}
               data-cy="emailResetPassword"

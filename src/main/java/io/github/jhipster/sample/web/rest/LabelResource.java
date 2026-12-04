@@ -5,8 +5,10 @@ import io.github.jhipster.sample.repository.LabelRepository;
 import io.github.jhipster.sample.service.dto.LabelDTO;
 import io.github.jhipster.sample.service.mapper.LabelMapper;
 import io.github.jhipster.sample.web.rest.errors.BadRequestAlertException;
+import jakarta.persistence.EntityManager;
+import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotNull;
+import jakarta.validation.Validator;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.List;
@@ -15,11 +17,16 @@ import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 import tech.jhipster.web.util.HeaderUtil;
 import tech.jhipster.web.util.ResponseUtil;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * REST controller for managing {@link io.github.jhipster.sample.domain.Label}.
@@ -40,9 +47,18 @@ public class LabelResource {
 
     private final LabelMapper labelMapper;
 
-    public LabelResource(LabelRepository labelRepository, LabelMapper labelMapper) {
+    private final ObjectMapper om;
+
+    private final Validator validator;
+
+    private final EntityManager em;
+
+    public LabelResource(LabelRepository labelRepository, LabelMapper labelMapper, ObjectMapper om, Validator validator, EntityManager em) {
         this.labelRepository = labelRepository;
         this.labelMapper = labelMapper;
+        this.om = om;
+        this.validator = validator;
+        this.em = em;
     }
 
     /**
@@ -56,7 +72,7 @@ public class LabelResource {
     public ResponseEntity<LabelDTO> createLabel(@Valid @RequestBody LabelDTO labelDTO) throws URISyntaxException {
         LOG.debug("REST request to save Label : {}", labelDTO);
         if (labelDTO.getId() != null) {
-            throw new BadRequestAlertException("A new label cannot already have an ID", ENTITY_NAME, "idexists");
+            throw BadRequestAlertException.idexists(ENTITY_NAME);
         }
         Label label = labelMapper.toEntity(labelDTO);
         label = labelRepository.save(label);
@@ -83,14 +99,14 @@ public class LabelResource {
     ) throws URISyntaxException {
         LOG.debug("REST request to update Label : {}, {}", id, labelDTO);
         if (labelDTO.getId() == null) {
-            throw new BadRequestAlertException("Invalid id", ENTITY_NAME, "idnull");
+            throw BadRequestAlertException.idnull(ENTITY_NAME);
         }
         if (!Objects.equals(id, labelDTO.getId())) {
-            throw new BadRequestAlertException("Invalid ID", ENTITY_NAME, "idinvalid");
+            throw BadRequestAlertException.idinvalid(ENTITY_NAME);
         }
 
         if (!labelRepository.existsById(id)) {
-            throw new BadRequestAlertException("Entity not found", ENTITY_NAME, "idnotfound");
+            throw BadRequestAlertException.idnotfound(ENTITY_NAME);
         }
 
         Label label = labelMapper.toEntity(labelDTO);
@@ -115,34 +131,49 @@ public class LabelResource {
     @PatchMapping(value = "/{id}", consumes = { "application/json", "application/merge-patch+json" })
     public ResponseEntity<LabelDTO> partialUpdateLabel(
         @PathVariable(value = "id", required = false) final Long id,
-        @NotNull @RequestBody LabelDTO labelDTO
+        @io.swagger.v3.oas.annotations.parameters.RequestBody(
+            content = @io.swagger.v3.oas.annotations.media.Content(
+                schema = @io.swagger.v3.oas.annotations.media.Schema(implementation = LabelDTO.class)
+            )
+        ) @RequestBody ObjectNode labelDTO
     ) throws URISyntaxException {
         LOG.debug("REST request to partially update Label : {}, {}", id, labelDTO);
-        if (labelDTO.getId() == null) {
-            throw new BadRequestAlertException("Invalid id", ENTITY_NAME, "idnull");
+        var idNode = labelDTO.remove("id");
+        if (idNode == null || idNode.isNull()) {
+            throw BadRequestAlertException.idnull(ENTITY_NAME);
         }
-        if (!Objects.equals(id, labelDTO.getId())) {
-            throw new BadRequestAlertException("Invalid ID", ENTITY_NAME, "idinvalid");
+        if (!idNode.isIntegralNumber() || !idNode.canConvertToLong()) {
+            throw BadRequestAlertException.idinvalid(ENTITY_NAME);
+        }
+        if (!Objects.equals(id, idNode.longValue())) {
+            throw BadRequestAlertException.idinvalid(ENTITY_NAME);
         }
 
-        if (!labelRepository.existsById(id)) {
-            throw new BadRequestAlertException("Entity not found", ENTITY_NAME, "idnotfound");
-        }
-
-        Optional<LabelDTO> result = labelRepository
-            .findById(labelDTO.getId())
+        return labelRepository
+            .findById(id)
+            .map(labelMapper::toDto)
             .map(existingLabel -> {
-                labelMapper.partialUpdate(existingLabel, labelDTO);
-
-                return existingLabel;
+                try {
+                    em.clear();
+                    existingLabel = this.om.readerForUpdating(existingLabel).readValue(labelDTO);
+                    var violations = validator.validate(existingLabel);
+                    if (!violations.isEmpty()) {
+                        throw new ConstraintViolationException(violations);
+                    }
+                    return existingLabel;
+                } catch (JacksonException e) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid label", e);
+                }
             })
+            .map(labelMapper::toEntity)
             .map(labelRepository::save)
-            .map(labelMapper::toDto);
-
-        return ResponseUtil.wrapOrNotFound(
-            result,
-            HeaderUtil.createEntityUpdateAlert(applicationName, true, ENTITY_NAME, labelDTO.getId().toString())
-        );
+            .map(labelMapper::toDto)
+            .map(res ->
+                ResponseEntity.ok()
+                    .headers(HeaderUtil.createEntityUpdateAlert(applicationName, true, ENTITY_NAME, res.getId().toString()))
+                    .body(res)
+            )
+            .orElseThrow(() -> BadRequestAlertException.idnotfound(ENTITY_NAME));
     }
 
     /**

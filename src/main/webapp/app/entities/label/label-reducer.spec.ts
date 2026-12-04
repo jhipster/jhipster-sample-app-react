@@ -18,7 +18,7 @@ describe('Entities reducer tests', () => {
     updateSuccess: false,
   };
 
-  function testInitialState(state) {
+  function expectInitialState(state) {
     expect(state).toMatchObject({
       loading: false,
       errorMessage: null,
@@ -37,7 +37,7 @@ describe('Entities reducer tests', () => {
 
   describe('Common', () => {
     it('should return the initial state', () => {
-      testInitialState(reducer(undefined, { type: '' }));
+      expectInitialState(reducer(undefined, { type: '' }));
     });
   });
 
@@ -186,6 +186,7 @@ describe('Entities reducer tests', () => {
         }),
       );
       expect(getEntities.fulfilled.match(result)).toBe(true);
+      expect(axios.get).toHaveBeenCalledWith(expect.not.stringContaining('cacheBuster'));
     });
 
     it('dispatches FETCH_LABEL actions', async () => {
@@ -231,7 +232,7 @@ describe('Entities reducer tests', () => {
     });
 
     it('dispatches PARTIAL_UPDATE_LABEL actions', async () => {
-      const arg = { id: 123 };
+      const arg = { id: 4199 };
 
       const result = await partialUpdateEntity(arg)(dispatch, getState, extra);
 
@@ -256,6 +257,17 @@ describe('Entities reducer tests', () => {
         }),
       );
       expect(deleteEntity.fulfilled.match(result)).toBe(true);
+    });
+
+    it('does not fetch the list again after saving', async () => {
+      await createEntity({ id: 7351 })(dispatch, getState, extra);
+      await updateEntity({ id: 7351 })(dispatch, getState, extra);
+      await partialUpdateEntity({ id: 4199 })(dispatch, getState, extra);
+      await deleteEntity(42666)(dispatch, getState, extra);
+
+      // The list is fetched by its page, a thunk dispatched here would fetch it again.
+      expect(dispatch).not.toHaveBeenCalledWith(expect.any(Function));
+      expect(axios.get).not.toHaveBeenCalled();
     });
 
     it('dispatches RESET actions', async () => {

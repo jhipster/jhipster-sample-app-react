@@ -1,99 +1,91 @@
-import React, { useEffect, useState } from 'react';
-import { Badge, Button, Col, Row, Table } from 'react-bootstrap';
-import { Translate } from 'react-jhipster';
+import { useEffect, useState } from 'react';
+import { Badge, Button, Table } from 'react-bootstrap';
+import { Translate, translate } from 'react-jhipster';
 
-import { faEye, faSync } from '@fortawesome/free-solid-svg-icons';
+import { faArrowsRotate, faEye } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 
 import { useAppDispatch, useAppSelector } from 'app/config/store';
+import { type HealthCheck } from 'app/shared/jhipster/health.model';
+import PageTitle from 'app/shared/layout/page-title';
+import { labelText } from 'app/shared/util/label-utils';
 import { getSystemHealth } from '../administration.reducer';
 
 import HealthModal from './health-modal';
 
 export const HealthPage = () => {
-  const [healthObject, setHealthObject] = useState({});
+  const [healthObject, setHealthObject] = useState<HealthCheck>();
   const [showModal, setShowModal] = useState(false);
   const dispatch = useAppDispatch();
 
-  const health = useAppSelector(state => state.administration.health);
+  const checks = useAppSelector(state => state.administration.health);
   const isFetching = useAppSelector(state => state.administration.loading);
 
   useEffect(() => {
     dispatch(getSystemHealth());
   }, []);
 
-  const fetchSystemHealth = () => {
-    if (!isFetching) {
-      dispatch(getSystemHealth());
-    }
-  };
+  const fetchSystemHealth = () => dispatch(getSystemHealth());
 
-  const getSystemHealthInfo = (name, healthObj) => () => {
+  const getSystemHealthInfo = (check: HealthCheck) => () => {
     setShowModal(true);
-    setHealthObject({ ...healthObj, name });
+    setHealthObject(check);
   };
-
-  const getBadgeType = (status: string) => (status === 'UP' ? 'success' : 'danger');
 
   const handleClose = () => setShowModal(false);
 
   const renderModal = () => <HealthModal healthObject={healthObject} handleClose={handleClose} showModal={showModal} />;
 
-  const data = health?.components || {};
-
   return (
     <div>
-      <h2 id="health-page-heading" data-cy="healthPageHeading">
-        <Translate contentKey="health.title">Health Checks</Translate>
-      </h2>
-      <p>
-        <Button onClick={fetchSystemHealth} color={`btn ${isFetching ? 'btn-danger' : 'btn-primary'}`} disabled={isFetching}>
-          <FontAwesomeIcon icon={faSync} />
+      <PageTitle title={translate('health.title')} />
+      <h2>
+        <span id="health-page-heading" data-cy="healthPageHeading">
+          <Translate contentKey="health.title">Health Checks</Translate>
+        </span>
+        <Button onClick={fetchSystemHealth} variant="primary" className="float-end" disabled={isFetching}>
+          <FontAwesomeIcon icon={faArrowsRotate} />
           &nbsp;
           <Translate component="span" contentKey="health.refresh.button">
             Refresh
           </Translate>
         </Button>
-      </p>
-      <Row>
-        <Col md="12">
-          <Table bordered aria-describedby="health-page-heading">
-            <thead>
-              <tr>
-                <th>
-                  <Translate contentKey="health.table.service">Service Name</Translate>
-                </th>
-                <th>
-                  <Translate contentKey="health.table.status">Status</Translate>
-                </th>
-                <th>
-                  <Translate contentKey="health.details.details">Details</Translate>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {Object.keys(data).map(
-                (configPropKey, configPropIndex) =>
-                  configPropKey !== 'status' && (
-                    <tr key={configPropIndex}>
-                      <td>{configPropKey}</td>
-                      <td>
-                        <Badge bg={getBadgeType(data[configPropKey].status)}>{data[configPropKey].status}</Badge>
-                      </td>
-                      <td>
-                        {data[configPropKey].details && (
-                          <a onClick={getSystemHealthInfo(configPropKey, data[configPropKey])}>
-                            <FontAwesomeIcon icon={faEye} />
-                          </a>
-                        )}
-                      </td>
-                    </tr>
-                  ),
-              )}
-            </tbody>
-          </Table>
-        </Col>
-      </Row>
+      </h2>
+      <Table responsive striped id="healthCheck" aria-describedby="health-page-heading">
+        <thead>
+          <tr>
+            <th scope="col">
+              <Translate contentKey="health.table.service">Service Name</Translate>
+            </th>
+            <th scope="col" className="text-center">
+              <Translate contentKey="health.table.status">Status</Translate>
+            </th>
+            <th scope="col" className="text-center">
+              <Translate contentKey="health.details.details">Details</Translate>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {checks.map(check => (
+            <tr key={check.id}>
+              <td>
+                <span>{labelText(check.label)}</span>
+                {check.sublabel ? ` - ${check.sublabel}` : ''}
+              </td>
+              <td className="text-center">
+                <Badge bg={check.healthy ? 'success' : 'danger'}>{labelText(check.status)}</Badge>
+              </td>
+              <td className="text-center">
+                {(check.details || check.error) && (
+                  <a className="hand" onClick={getSystemHealthInfo(check)}>
+                    <FontAwesomeIcon icon={faEye} />
+                  </a>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </Table>
       {renderModal()}
     </div>
   );

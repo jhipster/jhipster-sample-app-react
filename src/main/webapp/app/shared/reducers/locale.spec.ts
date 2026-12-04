@@ -42,11 +42,15 @@ describe('Locale reducer tests', () => {
     expect(TranslatorContext.context.locale).toEqual('es');
   });
 
-  describe('setLocale reducer', () => {
-    beforeEach(() => {
-      dispatch.mockClear();
-    });
+  it('should keep the translator locale when the locale does not change', () => {
+    TranslatorContext.setLocale(defaultLocale);
+    const localeState = locale({ currentLocale: 'es', lastChange: Date.now(), loadedKeys: [] }, updateLocale('es'));
 
+    expect(localeState).toMatchObject({ currentLocale: 'es' });
+    expect(TranslatorContext.context.locale).toEqual(defaultLocale);
+  });
+
+  describe('setLocale reducer', () => {
     describe('with default language loaded', () => {
       it('dispatches updateLocale action for default locale', async () => {
         TranslatorContext.setDefaultLocale(defaultLocale);

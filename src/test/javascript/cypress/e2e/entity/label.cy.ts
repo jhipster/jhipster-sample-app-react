@@ -14,7 +14,7 @@ describe('Label e2e test', () => {
   const labelPageUrl = '/label';
   let username: string;
   let password: string;
-  const labelSample = { label: 'yesterday' };
+  const labelSample = { label: 'enlist complication gastropod' };
 
   let label;
 
@@ -77,9 +77,7 @@ describe('Label e2e test', () => {
         cy.getEntityCreateUpdateHeading('Label');
         cy.get(entityCreateSaveButtonSelector).should('exist');
         cy.get(entityCreateCancelButtonSelector).click();
-        cy.wait('@entitiesRequest').then(({ response }) => {
-          expect(response?.statusCode).to.equal(200);
-        });
+        cy.wait('@entitiesRequest').its('response.statusCode').should('eq', 200);
         cy.location('pathname').should('eq', labelPageUrl);
       });
     });
@@ -115,9 +113,7 @@ describe('Label e2e test', () => {
         cy.get(entityDetailsButtonSelector).first().click();
         cy.getEntityDetailsHeading('label');
         cy.get(entityDetailsBackButtonSelector).click();
-        cy.wait('@entitiesRequest').then(({ response }) => {
-          expect(response?.statusCode).to.equal(200);
-        });
+        cy.wait('@entitiesRequest').its('response.statusCode').should('eq', 200);
         cy.location('pathname').should('eq', labelPageUrl);
       });
 
@@ -126,9 +122,7 @@ describe('Label e2e test', () => {
         cy.getEntityCreateUpdateHeading('Label');
         cy.get(entityCreateSaveButtonSelector).should('exist');
         cy.get(entityCreateCancelButtonSelector).click();
-        cy.wait('@entitiesRequest').then(({ response }) => {
-          expect(response?.statusCode).to.equal(200);
-        });
+        cy.wait('@entitiesRequest').its('response.statusCode').should('eq', 200);
         cy.location('pathname').should('eq', labelPageUrl);
       });
 
@@ -136,26 +130,17 @@ describe('Label e2e test', () => {
         cy.get(entityEditButtonSelector).first().click();
         cy.getEntityCreateUpdateHeading('Label');
         cy.get(entityCreateSaveButtonSelector).click();
-        cy.wait('@entitiesRequest').then(({ response }) => {
-          expect(response?.statusCode).to.equal(200);
-        });
+        cy.wait('@entitiesRequest').its('response.statusCode').should('eq', 200);
         cy.location('pathname').should('eq', labelPageUrl);
       });
 
       it('last delete button click should delete instance of Label', () => {
-        cy.intercept('GET', '/api/labels/*').as('dialogDeleteRequest');
         cy.get(entityDeleteButtonSelector).last().click();
-        cy.wait('@dialogDeleteRequest');
         cy.getEntityDeleteDialogHeading('label').should('exist');
         cy.get(entityConfirmDeleteButtonSelector).click();
-        cy.wait('@deleteEntityRequest').then(({ response }) => {
-          expect(response?.statusCode).to.equal(204);
-        });
-        cy.wait('@entitiesRequest').then(({ response }) => {
-          expect(response?.statusCode).to.equal(200);
-        });
+        cy.wait('@deleteEntityRequest').its('response.statusCode').should('eq', 204);
+        cy.wait('@entitiesRequest').its('response.statusCode').should('eq', 200);
         cy.location('pathname').should('eq', labelPageUrl);
-
         label = undefined;
       });
     });
@@ -169,8 +154,8 @@ describe('Label e2e test', () => {
     });
 
     it('should create an instance of Label', () => {
-      cy.get(`[data-cy="label"]`).type('assured');
-      cy.get(`[data-cy="label"]`).should('have.value', 'assured');
+      cy.get(`[data-cy="label"]`).type('skeleton clumsy portly', { parseSpecialCharSequences: false });
+      cy.get(`[data-cy="label"]`).should('have.value', 'skeleton clumsy portly');
 
       cy.get(entityCreateSaveButtonSelector).click();
 
@@ -178,9 +163,7 @@ describe('Label e2e test', () => {
         expect(response?.statusCode).to.equal(201);
         label = response.body;
       });
-      cy.wait('@entitiesRequest').then(({ response }) => {
-        expect(response?.statusCode).to.equal(200);
-      });
+      cy.wait('@entitiesRequest').its('response.statusCode').should('eq', 200);
       cy.location('pathname').should('eq', labelPageUrl);
     });
   });

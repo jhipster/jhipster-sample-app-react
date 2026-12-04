@@ -14,7 +14,7 @@ describe('UserManagement e2e test', () => {
   const userManagementPageUrl = '/admin/user-management';
   let username: string;
   let password: string;
-  const userManagementSample = { login: 'Josiane14', email: 'Jennyfer93@hotmail.com' };
+  const userManagementSample = { login: 'Gregoria.Borer', email: 'Caden.Grimes66@hotmail.com' };
 
   let userManagement;
 
@@ -77,9 +77,7 @@ describe('UserManagement e2e test', () => {
         cy.getEntityCreateUpdateHeading('UserManagement');
         cy.get(entityCreateSaveButtonSelector).should('exist');
         cy.get(entityCreateCancelButtonSelector).click();
-        cy.wait('@entitiesRequest').then(({ response }) => {
-          expect(response?.statusCode).to.equal(200);
-        });
+        cy.wait('@entitiesRequest').its('response.statusCode').should('eq', 200);
         cy.location('pathname').should('eq', userManagementPageUrl);
       });
     });
@@ -118,9 +116,7 @@ describe('UserManagement e2e test', () => {
         cy.get(entityDetailsButtonSelector).first().click();
         cy.getEntityDetailsHeading('userManagement');
         cy.get(entityDetailsBackButtonSelector).click();
-        cy.wait('@entitiesRequest').then(({ response }) => {
-          expect(response?.statusCode).to.equal(200);
-        });
+        cy.wait('@entitiesRequest').its('response.statusCode').should('eq', 200);
         cy.location('pathname').should('eq', userManagementPageUrl);
       });
 
@@ -129,9 +125,7 @@ describe('UserManagement e2e test', () => {
         cy.getEntityCreateUpdateHeading('UserManagement');
         cy.get(entityCreateSaveButtonSelector).should('exist');
         cy.get(entityCreateCancelButtonSelector).click();
-        cy.wait('@entitiesRequest').then(({ response }) => {
-          expect(response?.statusCode).to.equal(200);
-        });
+        cy.wait('@entitiesRequest').its('response.statusCode').should('eq', 200);
         cy.location('pathname').should('eq', userManagementPageUrl);
       });
 
@@ -139,26 +133,17 @@ describe('UserManagement e2e test', () => {
         cy.get(entityEditButtonSelector).first().click();
         cy.getEntityCreateUpdateHeading('UserManagement');
         cy.get(entityCreateSaveButtonSelector).click();
-        cy.wait('@entitiesRequest').then(({ response }) => {
-          expect(response?.statusCode).to.equal(200);
-        });
+        cy.wait('@entitiesRequest').its('response.statusCode').should('eq', 200);
         cy.location('pathname').should('eq', userManagementPageUrl);
       });
 
       it('last delete button click should delete instance of UserManagement', () => {
-        cy.intercept('GET', '/api/admin/users/*').as('dialogDeleteRequest');
         cy.get(entityDeleteButtonSelector).last().click();
-        cy.wait('@dialogDeleteRequest');
         cy.getEntityDeleteDialogHeading('userManagement').should('exist');
         cy.get(entityConfirmDeleteButtonSelector).click();
-        cy.wait('@deleteEntityRequest').then(({ response }) => {
-          expect(response?.statusCode).to.equal(204);
-        });
-        cy.wait('@entitiesRequest').then(({ response }) => {
-          expect(response?.statusCode).to.equal(200);
-        });
+        cy.wait('@deleteEntityRequest').its('response.statusCode').should('eq', 204);
+        cy.wait('@entitiesRequest').its('response.statusCode').should('eq', 200);
         cy.location('pathname').should('eq', userManagementPageUrl);
-
         userManagement = undefined;
       });
     });
@@ -172,17 +157,17 @@ describe('UserManagement e2e test', () => {
     });
 
     it('should create an instance of UserManagement', () => {
-      cy.get(`[data-cy="login"]`).type('Gunner_Wilderman');
-      cy.get(`[data-cy="login"]`).should('have.value', 'Gunner_Wilderman');
+      cy.get(`[data-cy="login"]`).type('Yadira.Cassin', { parseSpecialCharSequences: false });
+      cy.get(`[data-cy="login"]`).should('have.value', 'Yadira.Cassin');
 
-      cy.get(`[data-cy="firstName"]`).type('Estrella');
-      cy.get(`[data-cy="firstName"]`).should('have.value', 'Estrella');
+      cy.get(`[data-cy="firstName"]`).type('Alejandrin', { parseSpecialCharSequences: false });
+      cy.get(`[data-cy="firstName"]`).should('have.value', 'Alejandrin');
 
-      cy.get(`[data-cy="lastName"]`).type('Bashirian');
-      cy.get(`[data-cy="lastName"]`).should('have.value', 'Bashirian');
+      cy.get(`[data-cy="lastName"]`).type('Labadie', { parseSpecialCharSequences: false });
+      cy.get(`[data-cy="lastName"]`).should('have.value', 'Labadie');
 
-      cy.get(`[data-cy="email"]`).type('Norwood54@yahoo.com');
-      cy.get(`[data-cy="email"]`).should('have.value', 'Norwood54@yahoo.com');
+      cy.get(`[data-cy="email"]`).type('Jena.Schaefer37@hotmail.com', { parseSpecialCharSequences: false });
+      cy.get(`[data-cy="email"]`).should('have.value', 'Jena.Schaefer37@hotmail.com');
 
       cy.get(`[data-cy="activated"]`).should('be.checked');
       cy.get(`[data-cy="activated"]`).click();
@@ -196,9 +181,7 @@ describe('UserManagement e2e test', () => {
         expect(response?.statusCode).to.equal(201);
         userManagement = response.body;
       });
-      cy.wait('@entitiesRequest').then(({ response }) => {
-        expect(response?.statusCode).to.equal(200);
-      });
+      cy.wait('@entitiesRequest').its('response.statusCode').should('eq', 200);
       cy.location('pathname').should('eq', userManagementPageUrl);
     });
   });

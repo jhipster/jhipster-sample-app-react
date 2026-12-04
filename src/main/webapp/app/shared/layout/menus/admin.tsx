@@ -1,4 +1,3 @@
-import React from 'react';
 import { DropdownItem } from 'react-bootstrap';
 import { Translate, translate } from 'react-jhipster';
 
@@ -11,20 +10,23 @@ import { NavDropdown } from './menu-components';
 
 const adminMenuItems = () => (
   <>
-    <MenuItem icon="users" to="/admin/user-management">
-      <Translate contentKey="global.menu.admin.userManagement">User management</Translate>
-    </MenuItem>
-    <MenuItem icon="tachometer-alt" to="/admin/metrics">
+    <MenuItem icon="gauge-high" to="/admin/metrics">
       <Translate contentKey="global.menu.admin.metrics">Metrics</Translate>
     </MenuItem>
     <MenuItem icon="heart" to="/admin/health">
       <Translate contentKey="global.menu.admin.health">Health</Translate>
     </MenuItem>
-    <MenuItem icon="cogs" to="/admin/configuration">
+    <MenuItem icon="gears" to="/admin/configuration">
       <Translate contentKey="global.menu.admin.configuration">Configuration</Translate>
     </MenuItem>
-    <MenuItem icon="tasks" to="/admin/logs">
+    <MenuItem icon="list-check" to="/admin/logs">
       <Translate contentKey="global.menu.admin.logs">Logs</Translate>
+    </MenuItem>
+    <MenuItem icon="users" to="/admin/user-management">
+      <Translate contentKey="userManagement.home.title" />
+    </MenuItem>
+    <MenuItem icon="asterisk" to="/admin/authority">
+      <Translate contentKey="global.menu.entities.adminAuthority" />
     </MenuItem>
     {/* jhipster-needle-add-element-to-admin-menu - JHipster will add entities to the admin menu here */}
   </>
@@ -43,7 +45,7 @@ const databaseItem = () => (
 );
 
 export const AdminMenu = ({ showOpenAPI, showDatabase }) => (
-  <NavDropdown icon="users-cog" name={translate('global.menu.admin.main')} id="admin-menu" data-cy="adminMenu">
+  <NavDropdown icon="users-gear" name={translate('global.menu.admin.main')} id="admin-menu" data-cy="adminMenu">
     {adminMenuItems()}
     {showOpenAPI && openAPIItem()}
 

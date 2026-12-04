@@ -1,6 +1,7 @@
 import { createAsyncThunk, isFulfilled, isPending } from '@reduxjs/toolkit';
 import axios from 'axios';
 
+import { entityUrl } from 'app/shared/jhipster/entity-url';
 import { IBankAccount, defaultValue } from 'app/shared/model/bank-account.model';
 import { EntityState, IQueryParams, createEntitySlice, serializeAxiosError } from 'app/shared/reducers/reducer.utils';
 import { cleanEntity } from 'app/shared/util/entity-utils';
@@ -22,7 +23,7 @@ const apiUrl = 'api/bank-accounts';
 export const getEntities = createAsyncThunk(
   'bankAccount/fetch_entity_list',
   async ({ sort }: IQueryParams) => {
-    const requestUrl = `${apiUrl}?${sort ? `sort=${sort}&` : ''}cacheBuster=${Date.now()}`;
+    const requestUrl = `${apiUrl}${sort ? `?sort=${sort}` : ''}`;
     return axios.get<IBankAccount[]>(requestUrl);
   },
   { serializeError: serializeAxiosError },
@@ -31,7 +32,7 @@ export const getEntities = createAsyncThunk(
 export const getEntity = createAsyncThunk(
   'bankAccount/fetch_entity',
   async (id: string | number) => {
-    const requestUrl = `${apiUrl}/${id}`;
+    const requestUrl = entityUrl(apiUrl, id);
     return axios.get<IBankAccount>(requestUrl);
   },
   { serializeError: serializeAxiosError },
@@ -39,42 +40,25 @@ export const getEntity = createAsyncThunk(
 
 export const createEntity = createAsyncThunk(
   'bankAccount/create_entity',
-  async (entity: IBankAccount, thunkAPI) => {
-    const result = await axios.post<IBankAccount>(apiUrl, cleanEntity(entity));
-    thunkAPI.dispatch(getEntities({}));
-    return result;
-  },
+  async (entity: IBankAccount) => axios.post<IBankAccount>(apiUrl, cleanEntity(entity)),
   { serializeError: serializeAxiosError },
 );
 
 export const updateEntity = createAsyncThunk(
   'bankAccount/update_entity',
-  async (entity: IBankAccount, thunkAPI) => {
-    const result = await axios.put<IBankAccount>(`${apiUrl}/${entity.id}`, cleanEntity(entity));
-    thunkAPI.dispatch(getEntities({}));
-    return result;
-  },
+  async (entity: IBankAccount) => axios.put<IBankAccount>(entityUrl(apiUrl, entity.id!), cleanEntity(entity)),
   { serializeError: serializeAxiosError },
 );
 
 export const partialUpdateEntity = createAsyncThunk(
   'bankAccount/partial_update_entity',
-  async (entity: IBankAccount, thunkAPI) => {
-    const result = await axios.patch<IBankAccount>(`${apiUrl}/${entity.id}`, cleanEntity(entity));
-    thunkAPI.dispatch(getEntities({}));
-    return result;
-  },
+  async (entity: IBankAccount) => axios.patch<IBankAccount>(entityUrl(apiUrl, entity.id!), cleanEntity(entity)),
   { serializeError: serializeAxiosError },
 );
 
 export const deleteEntity = createAsyncThunk(
   'bankAccount/delete_entity',
-  async (id: string | number, thunkAPI) => {
-    const requestUrl = `${apiUrl}/${id}`;
-    const result = await axios.delete<IBankAccount>(requestUrl);
-    thunkAPI.dispatch(getEntities({}));
-    return result;
-  },
+  async (id: string | number) => axios.delete<IBankAccount>(entityUrl(apiUrl, id)),
   { serializeError: serializeAxiosError },
 );
 

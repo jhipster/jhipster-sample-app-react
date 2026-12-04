@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button, Table } from 'react-bootstrap';
-import { TextFormat, Translate, getPaginationState } from 'react-jhipster';
+import { Translate } from 'react-jhipster';
 import { Link, useLocation } from 'react-router';
 
 import { faSort, faSortDown, faSortUp } from '@fortawesome/free-solid-svg-icons';
@@ -9,9 +9,11 @@ import InfiniteScroll from 'react-infinite-scroll-component';
 
 import { APP_DATE_FORMAT } from 'app/config/constants';
 import { useAppDispatch, useAppSelector } from 'app/config/store';
-import { overridePaginationStateWithQueryParams } from 'app/shared/util/entity-utils';
+import { formatDate } from 'app/shared/util/date-utils';
+import { getPaginationState } from 'app/shared/util/entity-utils';
 import { ASC, DESC, ITEMS_PER_PAGE } from 'app/shared/util/pagination.constants';
 
+import OperationDeleteDialog from './operation-delete-dialog';
 import { getEntities, reset } from './operation.reducer';
 
 export const Operation = () => {
@@ -19,15 +21,11 @@ export const Operation = () => {
 
   const pageLocation = useLocation();
 
-  const [paginationState, setPaginationState] = useState(
-    overridePaginationStateWithQueryParams(getPaginationState(pageLocation, ITEMS_PER_PAGE, 'id'), pageLocation.search),
-  );
-  const [sorting, setSorting] = useState(false);
-
+  const [deleteId, setDeleteId] = useState<string | number | undefined>();
+  const [paginationState, setPaginationState] = useState(() => getPaginationState(pageLocation, ITEMS_PER_PAGE, 'id'));
   const operationList = useAppSelector(state => state.operation.entities);
   const loading = useAppSelector(state => state.operation.loading);
   const links = useAppSelector(state => state.operation.links);
-  const updateSuccess = useAppSelector(state => state.operation.updateSuccess);
 
   const getAllEntities = () => {
     dispatch(
@@ -39,28 +37,28 @@ export const Operation = () => {
     );
   };
 
+  // The list starts again from its first page, which the effect of the page loads when it changes.
   const resetAll = () => {
     dispatch(reset());
-    setPaginationState({
-      ...paginationState,
-      activePage: 1,
-    });
-    dispatch(getEntities({}));
+    if (paginationState.activePage === 1) {
+      getAllEntities();
+    } else {
+      setPaginationState({
+        ...paginationState,
+        activePage: 1,
+      });
+    }
   };
 
+  // The effect of the page loads the first one.
   useEffect(() => {
-    resetAll();
+    dispatch(reset());
   }, []);
 
-  useEffect(() => {
-    if (updateSuccess) {
-      resetAll();
-    }
-  }, [updateSuccess]);
-
+  // The list loads its page, and its first page again when it is sorted.
   useEffect(() => {
     getAllEntities();
-  }, [paginationState.activePage]);
+  }, [paginationState.activePage, paginationState.sort, paginationState.order]);
 
   const handleLoadMore = () => {
     if (globalThis.scrollY > 0) {
@@ -71,22 +69,15 @@ export const Operation = () => {
     }
   };
 
-  useEffect(() => {
-    if (sorting) {
-      getAllEntities();
-      setSorting(false);
-    }
-  }, [sorting]);
-
   const sort = p => () => {
     dispatch(reset());
     setPaginationState({
       ...paginationState,
       activePage: 1,
-      order: paginationState.order === ASC ? DESC : ASC,
+      // A new column sorts ascending first, the sorted one sorts the other way.
+      order: paginationState.sort === p && paginationState.order === ASC ? DESC : ASC,
       sort: p,
     });
-    setSorting(true);
   };
 
   const handleSyncList = () => {
@@ -108,25 +99,25 @@ export const Operation = () => {
         <Translate contentKey="jhipsterSampleApplicationReactApp.operation.home.title">Operations</Translate>
         <div className="d-flex justify-content-end">
           <Button className="me-2" variant="info" onClick={handleSyncList} disabled={loading}>
-            <FontAwesomeIcon icon="sync" spin={loading} />{' '}
-            <Translate contentKey="jhipsterSampleApplicationReactApp.operation.home.refreshListLabel">Refresh List</Translate>
+            <FontAwesomeIcon icon="arrows-rotate" spin={loading} />{' '}
+            <Translate contentKey="jhipsterSampleApplicationReactApp.operation.home.refreshListLabel">Refresh list</Translate>
           </Button>
-          <Link to="/operation/new" className="btn btn-primary jh-create-entity" id="jh-create-entity" data-cy="entityCreateButton">
+          <Link to="/operation/new" className="btn btn-primary" id="jh-create-entity" data-cy="entityCreateButton">
             <FontAwesomeIcon icon="plus" />
             &nbsp;
-            <Translate contentKey="jhipsterSampleApplicationReactApp.operation.home.createLabel">Create new Operation</Translate>
+            <Translate contentKey="jhipsterSampleApplicationReactApp.operation.home.createLabel">Create a new Operation</Translate>
           </Link>
         </div>
       </h2>
       <div className="table-responsive">
         <InfiniteScroll
-          dataLength={operationList ? operationList.length : 0}
+          dataLength={operationList.length}
           next={handleLoadMore}
           hasMore={paginationState.activePage - 1 < links.next}
           loader={<div className="loader">Loading ...</div>}
         >
           {operationList?.length > 0 ? (
-            <Table responsive>
+            <Table striped>
               <thead>
                 <tr>
                   <th className="hand" onClick={sort('id')}>
@@ -156,11 +147,9 @@ export const Operation = () => {
                 {operationList.map(operation => (
                   <tr key={`entity-${operation.id}`} data-cy="entityTable">
                     <td>
-                      <Button as={Link as any} to={`/operation/${operation.id}`} variant="link" size="sm">
-                        {operation.id}
-                      </Button>
+                      <Link to={`/operation/${operation.id}`}>{operation.id}</Link>
                     </td>
-                    <td>{operation.date ? <TextFormat type="date" value={operation.date} format={APP_DATE_FORMAT} /> : null}</td>
+                    <td>{formatDate(operation.date, APP_DATE_FORMAT)}</td>
                     <td>{operation.description}</td>
                     <td>{operation.amount}</td>
                     <td>
@@ -172,30 +161,19 @@ export const Operation = () => {
                     </td>
                     <td className="text-end">
                       <div className="btn-group flex-btn-group-container">
-                        <Button as={Link as any} to={`/operation/${operation.id}`} variant="info" size="sm" data-cy="entityDetailsButton">
+                        <Link to={`/operation/${operation.id}`} className="btn btn-info btn-sm" data-cy="entityDetailsButton">
                           <FontAwesomeIcon icon="eye" />{' '}
                           <span className="d-none d-md-inline">
                             <Translate contentKey="entity.action.view">View</Translate>
                           </span>
-                        </Button>
-                        <Button
-                          as={Link as any}
-                          to={`/operation/${operation.id}/edit`}
-                          variant="primary"
-                          size="sm"
-                          data-cy="entityEditButton"
-                        >
-                          <FontAwesomeIcon icon="pencil-alt" />{' '}
+                        </Link>
+                        <Link to={`/operation/${operation.id}/edit`} className="btn btn-primary btn-sm" data-cy="entityEditButton">
+                          <FontAwesomeIcon icon="pencil" />{' '}
                           <span className="d-none d-md-inline">
                             <Translate contentKey="entity.action.edit">Edit</Translate>
                           </span>
-                        </Button>
-                        <Button
-                          onClick={() => (globalThis.location.href = `/operation/${operation.id}/delete`)}
-                          variant="danger"
-                          size="sm"
-                          data-cy="entityDeleteButton"
-                        >
+                        </Link>
+                        <Button variant="danger" size="sm" onClick={() => setDeleteId(operation.id)} data-cy="entityDeleteButton">
                           <FontAwesomeIcon icon="trash" />{' '}
                           <span className="d-none d-md-inline">
                             <Translate contentKey="entity.action.delete">Delete</Translate>
@@ -216,6 +194,16 @@ export const Operation = () => {
           )}
         </InfiniteScroll>
       </div>
+      {deleteId === undefined ? null : (
+        <OperationDeleteDialog
+          id={deleteId}
+          onClose={() => setDeleteId(undefined)}
+          onDeleted={() => {
+            setDeleteId(undefined);
+            resetAll();
+          }}
+        />
+      )}
     </div>
   );
 };

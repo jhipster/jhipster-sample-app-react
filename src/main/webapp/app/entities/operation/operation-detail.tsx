@@ -1,52 +1,59 @@
-import React, { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Button, Col, Row } from 'react-bootstrap';
-import { TextFormat, Translate } from 'react-jhipster';
-import { Link, useParams } from 'react-router';
+import { Translate } from 'react-jhipster';
+import { Link, useNavigate, useParams } from 'react-router';
 
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 
 import { APP_DATE_FORMAT } from 'app/config/constants';
 import { useAppDispatch, useAppSelector } from 'app/config/store';
+import { formatDate } from 'app/shared/util/date-utils';
+import { leaveWhenNotFound } from 'app/shared/util/entity-utils';
 
+import OperationDeleteDialog from './operation-delete-dialog';
 import { getEntity } from './operation.reducer';
 
 export const OperationDetail = () => {
   const dispatch = useAppDispatch();
 
   const { id } = useParams<'id'>();
+  const navigate = useNavigate();
 
   useEffect(() => {
-    dispatch(getEntity(id!));
+    dispatch(getEntity(id!)).unwrap().catch(leaveWhenNotFound(navigate));
   }, []);
+
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
 
   const operationEntity = useAppSelector(state => state.operation.entity);
   return (
-    <Row>
+    <Row className="justify-content-center">
       <Col md="8">
         <h2 data-cy="operationDetailsHeading">
           <Translate contentKey="jhipsterSampleApplicationReactApp.operation.detail.title">Operation</Translate>
         </h2>
-        <dl className="jh-entity-details">
+        <hr />
+        <dl className="row-md jh-entity-details">
           <dt>
-            <span id="id">
+            <span>
               <Translate contentKey="global.field.id">ID</Translate>
             </span>
           </dt>
           <dd>{operationEntity.id}</dd>
           <dt>
-            <span id="date">
+            <span>
               <Translate contentKey="jhipsterSampleApplicationReactApp.operation.date">Date</Translate>
             </span>
           </dt>
-          <dd>{operationEntity.date ? <TextFormat value={operationEntity.date} type="date" format={APP_DATE_FORMAT} /> : null}</dd>
+          <dd>{formatDate(operationEntity.date, APP_DATE_FORMAT)}</dd>
           <dt>
-            <span id="description">
+            <span>
               <Translate contentKey="jhipsterSampleApplicationReactApp.operation.description">Description</Translate>
             </span>
           </dt>
           <dd>{operationEntity.description}</dd>
           <dt>
-            <span id="amount">
+            <span>
               <Translate contentKey="jhipsterSampleApplicationReactApp.operation.amount">Amount</Translate>
             </span>
           </dt>
@@ -69,19 +76,33 @@ export const OperationDetail = () => {
               : null}
           </dd>
         </dl>
-        <Button as={Link as any} to="/operation" replace variant="info" data-cy="entityDetailsBackButton">
+        <Link to="/operation" replace className="btn btn-info" data-cy="entityDetailsBackButton">
           <FontAwesomeIcon icon="arrow-left" />{' '}
           <span className="d-none d-md-inline">
             <Translate contentKey="entity.action.back">Back</Translate>
           </span>
-        </Button>
+        </Link>
         &nbsp;
-        <Button as={Link as any} to={`/operation/${operationEntity.id}/edit`} replace variant="primary">
-          <FontAwesomeIcon icon="pencil-alt" />{' '}
+        <Link to={`/operation/${operationEntity.id}/edit`} replace className="btn btn-primary">
+          <FontAwesomeIcon icon="pencil" />{' '}
           <span className="d-none d-md-inline">
             <Translate contentKey="entity.action.edit">Edit</Translate>
           </span>
+        </Link>
+        &nbsp;
+        <Button onClick={() => setShowDeleteDialog(true)} variant="danger" data-cy="entityDeleteButton">
+          <FontAwesomeIcon icon="trash" />{' '}
+          <span className="d-none d-md-inline">
+            <Translate contentKey="entity.action.delete">Delete</Translate>
+          </span>
         </Button>
+        {showDeleteDialog ? (
+          <OperationDeleteDialog
+            id={operationEntity.id}
+            onClose={() => setShowDeleteDialog(false)}
+            onDeleted={() => navigate('/operation')}
+          />
+        ) : null}
       </Col>
     </Row>
   );

@@ -1,4 +1,4 @@
-import React, { Suspense } from 'react';
+import { Suspense, lazy } from 'react';
 import { Route } from 'react-router';
 
 import EntitiesRoutes from 'app/entities/routes';
@@ -15,9 +15,9 @@ import { Authority } from 'app/shared/jhipster/constants';
 
 const loading = <div>loading ...</div>;
 
-const Account = React.lazy(() => import('app/modules/account'));
+const Account = lazy(() => import('app/modules/account'));
 
-const Admin = React.lazy(() => import('app/modules/administration'));
+const Admin = lazy(() => import('app/modules/administration'));
 const AppRoutes = () => {
   return (
     <div className="view-routes">

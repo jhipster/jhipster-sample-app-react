@@ -1,10 +1,10 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { TranslatorContext } from 'react-jhipster';
+import { Storage, TranslatorContext } from 'react-jhipster';
 
 import { configureStore } from '@reduxjs/toolkit';
 import axios from 'axios';
 
-import account, { reset, updateAccount } from './settings.reducer';
+import account, { reset, saveAccountSettings, updateAccount } from './settings.reducer';
 
 describe('Settings reducer tests', () => {
   beforeAll(() => {
@@ -95,6 +95,14 @@ describe('Settings reducer tests', () => {
     it('dispatches RESET actions', async () => {
       await store.dispatch(reset());
       expect(store.getState()).toEqual([expect.any(Object), expect.objectContaining(reset())]);
+    });
+    it('forgets the locale of the session on saveAccountSettings', async () => {
+      Storage.session.set('locale', 'en');
+      saveAccountSettings({ langKey: 'en' })(dispatch, getState, extra);
+      await vi.waitFor(() => expect(Storage.session.get('locale')).toBeUndefined());
+
+      saveAccountSettings({ langKey: 'en' })(dispatch, getState, extra);
+      await vi.waitFor(() => expect(Storage.session.get('locale')).toBeUndefined());
     });
   });
 });

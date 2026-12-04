@@ -1,20 +1,34 @@
-import { beforeEach, describe, expect, it } from 'vitest';
-import React from 'react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { Storage } from 'react-jhipster';
 import { MemoryRouter } from 'react-router';
 
-import { render } from '@testing-library/react';
+import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import { Provider } from 'react-redux';
 
 import initStore from 'app/config/store';
+import { hideLoading, showLoading } from 'app/shared/reducers/loading-bar';
+import { setLocale } from 'app/shared/reducers/locale';
 
 import Header from './header';
+
+// Two languages show the menu of the languages, whatever the languages of the application.
+vi.mock('app/config/translation', async importOriginal => ({
+  ...(await importOriginal<typeof import('app/config/translation')>()),
+  languages: { aa: { name: 'Language A' }, bb: { name: 'Language B' } },
+  locales: ['aa', 'bb'],
+}));
+
+vi.mock('app/shared/reducers/locale', async importOriginal => ({
+  ...(await importOriginal<typeof import('app/shared/reducers/locale')>()),
+  setLocale: vi.fn(() => ({ type: 'test/setLocale' })),
+}));
 
 describe('Header', () => {
   let mountedWrapper;
   const devProps = {
     isAuthenticated: true,
     isAdmin: true,
-    currentLocale: 'en',
+    currentLocale: 'aa',
     ribbonEnv: 'dev',
     isInProduction: false,
     isOpenAPIEnabled: true,
@@ -108,5 +122,55 @@ describe('Header', () => {
     expect(html).not.toContain('entity-menu');
     // Find AccountMenu component
     expect(html).toContain('account-menu');
+  });
+
+  it('should follow the requests in progress with the loading bar', () => {
+    const store = initStore();
+    store.dispatch(showLoading());
+    const { container } = render(
+      <Provider store={store}>
+        <MemoryRouter>
+          <Header {...prodProps} />
+        </MemoryRouter>
+      </Provider>,
+    );
+    act(() => {
+      store.dispatch(hideLoading());
+    });
+
+    expect(store.getState().loadingBar.count).toBe(0);
+    expect(container.querySelector('.loading-bar')).not.toBeNull();
+  });
+
+  it('should change the language from the locale menu', async () => {
+    const { container } = render(
+      <Provider store={initStore()}>
+        <MemoryRouter>
+          <Header {...prodProps} currentLocale="" />
+        </MemoryRouter>
+      </Provider>,
+    );
+
+    fireEvent.click(container.querySelector('[data-cy="languageMenu"] .dropdown-toggle')!);
+    await waitFor(() => expect(container.querySelector('[data-cy="language-aa"]')).not.toBeNull());
+    expect(container.querySelector('[data-cy="language-aa"]')!.textContent).toBe('Language A');
+    expect(container.querySelector('[data-cy="language-bb"]')!.textContent).toBe('Language B');
+    fireEvent.click(container.querySelector('[data-cy="language-bb"]')!);
+
+    expect(Storage.session.get('locale')).toBe('bb');
+    expect(setLocale).toHaveBeenCalledWith('bb');
+    Storage.session.remove('locale');
+  });
+
+  it('should show the name of the current language in the locale menu', () => {
+    const { container } = render(
+      <Provider store={initStore()}>
+        <MemoryRouter>
+          <Header {...prodProps} />
+        </MemoryRouter>
+      </Provider>,
+    );
+
+    expect(container.querySelector('[data-cy="languageMenu"] .dropdown-toggle')!.textContent).toContain('Language A');
   });
 });

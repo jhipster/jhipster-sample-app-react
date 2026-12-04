@@ -1,4 +1,1 @@
-export const ITEMS_PER_PAGE = 20;
-export const ASC = 'asc';
-export const DESC = 'desc';
-export const SORT = 'sort';
+export { ASC, DESC, ITEMS_PER_PAGE, SORT_PARAM as SORT } from 'app/shared/jhipster/pagination';

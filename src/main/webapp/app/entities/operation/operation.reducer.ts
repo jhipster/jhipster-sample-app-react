@@ -1,12 +1,11 @@
-import { loadMoreDataWhenScrolled } from 'react-jhipster';
-
 import { createAsyncThunk, isFulfilled, isPending } from '@reduxjs/toolkit';
 import axios from 'axios';
 
+import { entityUrl } from 'app/shared/jhipster/entity-url';
 import { getPageNumberFromLinkHeader } from 'app/shared/jhipster/link-header';
 import { IOperation, defaultValue } from 'app/shared/model/operation.model';
 import { EntityState, IQueryParams, createEntitySlice, serializeAxiosError } from 'app/shared/reducers/reducer.utils';
-import { cleanEntity } from 'app/shared/util/entity-utils';
+import { cleanEntity, loadMoreDataWhenScrolled } from 'app/shared/util/entity-utils';
 
 const initialState: EntityState<IOperation> = {
   loading: false,
@@ -26,7 +25,7 @@ const apiUrl = 'api/operations';
 export const getEntities = createAsyncThunk(
   'operation/fetch_entity_list',
   async ({ page, size, sort }: IQueryParams) => {
-    const requestUrl = `${apiUrl}?${sort ? `page=${page}&size=${size}&sort=${sort}&` : ''}cacheBuster=${Date.now()}`;
+    const requestUrl = `${apiUrl}${sort ? `?page=${page}&size=${size}&sort=${sort}` : ''}`;
     return axios.get<IOperation[]>(requestUrl);
   },
   { serializeError: serializeAxiosError },
@@ -35,7 +34,7 @@ export const getEntities = createAsyncThunk(
 export const getEntity = createAsyncThunk(
   'operation/fetch_entity',
   async (id: string | number) => {
-    const requestUrl = `${apiUrl}/${id}`;
+    const requestUrl = entityUrl(apiUrl, id);
     return axios.get<IOperation>(requestUrl);
   },
   { serializeError: serializeAxiosError },
@@ -43,34 +42,25 @@ export const getEntity = createAsyncThunk(
 
 export const createEntity = createAsyncThunk(
   'operation/create_entity',
-  async (entity: IOperation) => {
-    return axios.post<IOperation>(apiUrl, cleanEntity(entity));
-  },
+  async (entity: IOperation) => axios.post<IOperation>(apiUrl, cleanEntity(entity)),
   { serializeError: serializeAxiosError },
 );
 
 export const updateEntity = createAsyncThunk(
   'operation/update_entity',
-  async (entity: IOperation) => {
-    return axios.put<IOperation>(`${apiUrl}/${entity.id}`, cleanEntity(entity));
-  },
+  async (entity: IOperation) => axios.put<IOperation>(entityUrl(apiUrl, entity.id!), cleanEntity(entity)),
   { serializeError: serializeAxiosError },
 );
 
 export const partialUpdateEntity = createAsyncThunk(
   'operation/partial_update_entity',
-  async (entity: IOperation) => {
-    return axios.patch<IOperation>(`${apiUrl}/${entity.id}`, cleanEntity(entity));
-  },
+  async (entity: IOperation) => axios.patch<IOperation>(entityUrl(apiUrl, entity.id!), cleanEntity(entity)),
   { serializeError: serializeAxiosError },
 );
 
 export const deleteEntity = createAsyncThunk(
   'operation/delete_entity',
-  async (id: string | number) => {
-    const requestUrl = `${apiUrl}/${id}`;
-    return await axios.delete<IOperation>(requestUrl);
-  },
+  async (id: string | number) => axios.delete<IOperation>(entityUrl(apiUrl, id)),
   { serializeError: serializeAxiosError },
 );
 
@@ -99,7 +89,7 @@ export const OperationSlice = createEntitySlice({
           loading: false,
           links,
           entities: loadMoreDataWhenScrolled(state.entities, data, links),
-          totalItems: parseInt(headers['x-total-count'], 10),
+          totalItems: Number.parseInt(headers['x-total-count'], 10),
         };
       })
       .addMatcher(isFulfilled(createEntity, updateEntity, partialUpdateEntity), (state, action) => {

@@ -1,6 +1,7 @@
 import { createAsyncThunk, isFulfilled, isPending } from '@reduxjs/toolkit';
 import axios from 'axios';
 
+import { entityUrl } from 'app/shared/jhipster/entity-url';
 import { ILabel, defaultValue } from 'app/shared/model/label.model';
 import { EntityState, IQueryParams, createEntitySlice, serializeAxiosError } from 'app/shared/reducers/reducer.utils';
 import { cleanEntity } from 'app/shared/util/entity-utils';
@@ -22,7 +23,7 @@ const apiUrl = 'api/labels';
 export const getEntities = createAsyncThunk(
   'label/fetch_entity_list',
   async ({ sort }: IQueryParams) => {
-    const requestUrl = `${apiUrl}?${sort ? `sort=${sort}&` : ''}cacheBuster=${Date.now()}`;
+    const requestUrl = `${apiUrl}${sort ? `?sort=${sort}` : ''}`;
     return axios.get<ILabel[]>(requestUrl);
   },
   { serializeError: serializeAxiosError },
@@ -31,7 +32,7 @@ export const getEntities = createAsyncThunk(
 export const getEntity = createAsyncThunk(
   'label/fetch_entity',
   async (id: string | number) => {
-    const requestUrl = `${apiUrl}/${id}`;
+    const requestUrl = entityUrl(apiUrl, id);
     return axios.get<ILabel>(requestUrl);
   },
   { serializeError: serializeAxiosError },
@@ -39,42 +40,25 @@ export const getEntity = createAsyncThunk(
 
 export const createEntity = createAsyncThunk(
   'label/create_entity',
-  async (entity: ILabel, thunkAPI) => {
-    const result = await axios.post<ILabel>(apiUrl, cleanEntity(entity));
-    thunkAPI.dispatch(getEntities({}));
-    return result;
-  },
+  async (entity: ILabel) => axios.post<ILabel>(apiUrl, cleanEntity(entity)),
   { serializeError: serializeAxiosError },
 );
 
 export const updateEntity = createAsyncThunk(
   'label/update_entity',
-  async (entity: ILabel, thunkAPI) => {
-    const result = await axios.put<ILabel>(`${apiUrl}/${entity.id}`, cleanEntity(entity));
-    thunkAPI.dispatch(getEntities({}));
-    return result;
-  },
+  async (entity: ILabel) => axios.put<ILabel>(entityUrl(apiUrl, entity.id!), cleanEntity(entity)),
   { serializeError: serializeAxiosError },
 );
 
 export const partialUpdateEntity = createAsyncThunk(
   'label/partial_update_entity',
-  async (entity: ILabel, thunkAPI) => {
-    const result = await axios.patch<ILabel>(`${apiUrl}/${entity.id}`, cleanEntity(entity));
-    thunkAPI.dispatch(getEntities({}));
-    return result;
-  },
+  async (entity: ILabel) => axios.patch<ILabel>(entityUrl(apiUrl, entity.id!), cleanEntity(entity)),
   { serializeError: serializeAxiosError },
 );
 
 export const deleteEntity = createAsyncThunk(
   'label/delete_entity',
-  async (id: string | number, thunkAPI) => {
-    const requestUrl = `${apiUrl}/${id}`;
-    const result = await axios.delete<ILabel>(requestUrl);
-    thunkAPI.dispatch(getEntities({}));
-    return result;
-  },
+  async (id: string | number) => axios.delete<ILabel>(entityUrl(apiUrl, id)),
   { serializeError: serializeAxiosError },
 );
 

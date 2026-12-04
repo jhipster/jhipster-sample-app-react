@@ -1,56 +1,57 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button, Modal, ModalBody, ModalFooter, ModalHeader } from 'react-bootstrap';
 import { Translate } from 'react-jhipster';
-import { useNavigate, useParams } from 'react-router';
 
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 
 import { useAppDispatch, useAppSelector } from 'app/config/store';
 
-import { deleteEntity, getEntity } from './bank-account.reducer';
+import { deleteEntity } from './bank-account.reducer';
 
-export const BankAccountDeleteDialog = () => {
+export const BankAccountDeleteDialog = ({
+  id,
+  onClose,
+  onDeleted,
+}: {
+  /** The identifier of the entity to delete. */
+  id: string | number;
+  onClose: () => void;
+  onDeleted: () => void;
+}) => {
   const dispatch = useAppDispatch();
-  const navigate = useNavigate();
-  const { id } = useParams<'id'>();
 
-  const [loadModal, setLoadModal] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
-  useEffect(() => {
-    dispatch(getEntity(id!));
-    setLoadModal(true);
-  }, []);
-
-  const bankAccountEntity = useAppSelector(state => state.bankAccount.entity);
   const updateSuccess = useAppSelector(state => state.bankAccount.updateSuccess);
 
-  const handleClose = () => {
-    navigate('/bank-account');
-  };
-
   useEffect(() => {
-    if (updateSuccess && loadModal) {
-      handleClose();
-      setLoadModal(false);
+    if (updateSuccess && deleting) {
+      setDeleting(false);
+      onDeleted();
     }
   }, [updateSuccess]);
 
   const confirmDelete = () => {
-    dispatch(deleteEntity(bankAccountEntity.id));
+    setDeleting(true);
+    dispatch(deleteEntity(id));
   };
 
   return (
-    <Modal show onHide={handleClose}>
+    <Modal show onHide={onClose}>
       <ModalHeader data-cy="bankAccountDeleteDialogHeading" closeButton>
-        <Translate contentKey="entity.delete.title">Confirm delete operation</Translate>
+        <Modal.Title>
+          <Translate contentKey="entity.delete.title">Confirm delete operation</Translate>
+        </Modal.Title>
       </ModalHeader>
       <ModalBody id="jhipsterSampleApplicationReactApp.bankAccount.delete.question">
-        <Translate contentKey="jhipsterSampleApplicationReactApp.bankAccount.delete.question" interpolate={{ id: bankAccountEntity.id }}>
-          Are you sure you want to delete this BankAccount?
-        </Translate>
+        <p>
+          <Translate contentKey="jhipsterSampleApplicationReactApp.bankAccount.delete.question" interpolate={{ id }}>
+            Are you sure you want to delete this BankAccount?
+          </Translate>
+        </p>
       </ModalBody>
       <ModalFooter>
-        <Button variant="secondary" onClick={handleClose}>
+        <Button variant="secondary" onClick={onClose}>
           <FontAwesomeIcon icon="ban" />
           &nbsp;
           <Translate contentKey="entity.action.cancel">Cancel</Translate>

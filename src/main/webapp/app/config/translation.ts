@@ -12,4 +12,11 @@ export const languages: any = {
 
 export const locales = Object.keys(languages).sort();
 
-export const registerLocale = (store): Promise<unknown> => store.dispatch(setLocale(Storage.session.get('locale', 'en')));
+/**
+ * Sets the language the user chose, else the one of the browser or the native one: the one of the account, once logged in,
+ * when the user chose none (getSession).
+ */
+export const registerLocale = (store): Promise<unknown> =>
+  store.dispatch(
+    setLocale([Storage.session.get('locale'), navigator.language].find(locale => locale && Object.hasOwn(languages, locale)) ?? 'en'),
+  );

@@ -4,7 +4,7 @@ import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
 import axios, { AxiosResponse } from 'axios';
 
 import { AppThunk } from 'app/config/store';
-import { AUTHENTICATION_TOKEN_KEY } from 'app/shared/jhipster/constants';
+import { clearAuthenticationToken, storeAuthenticationToken } from 'app/shared/auth/authentication-token';
 import { setLocale } from 'app/shared/reducers/locale';
 
 import { serializeAxiosError } from './reducer.utils';
@@ -14,7 +14,6 @@ export const initialState = {
   isAuthenticated: false,
   loginSuccess: false,
   loginError: false, // Errors returned from server side
-  showModalLogin: false,
   account: {} as any,
   errorMessage: null as unknown as string, // Errors returned from server side
   redirectMessage: null as unknown as string,
@@ -40,7 +39,7 @@ export const getAccount = createAsyncThunk('authentication/get_account', async (
   serializeError: serializeAxiosError,
 });
 
-interface IAuthParams {
+export interface IAuthParams {
   username: string;
   password: string;
   rememberMe?: boolean;
@@ -54,40 +53,28 @@ export const authenticate = createAsyncThunk(
   },
 );
 
-export const login: (username: string, password: string, rememberMe?: boolean) => AppThunk =
-  (username, password, rememberMe = false) =>
-  async dispatch => {
-    const result = await dispatch(authenticate({ username, password, rememberMe }));
-    const response = result.payload as AxiosResponse;
-    const bearerToken = response?.headers?.authorization;
-    if (bearerToken?.startsWith('Bearer ')) {
-      const jwt = bearerToken.slice(7, bearerToken.length);
-      if (rememberMe) {
-        Storage.local.set(AUTHENTICATION_TOKEN_KEY, jwt);
-      } else {
-        Storage.session.set(AUTHENTICATION_TOKEN_KEY, jwt);
-      }
-    }
-    dispatch(getSession());
-  };
-
-export const clearAuthToken = () => {
-  if (Storage.local.get(AUTHENTICATION_TOKEN_KEY)) {
-    Storage.local.remove(AUTHENTICATION_TOKEN_KEY);
+export const login: (credentials: IAuthParams) => AppThunk = credentials => async dispatch => {
+  const result = await dispatch(authenticate(credentials));
+  const response = result.payload as AxiosResponse;
+  const bearerToken = response?.headers?.authorization;
+  if (bearerToken?.startsWith('Bearer ')) {
+    const jwt = bearerToken.slice(7, bearerToken.length);
+    storeAuthenticationToken(jwt, credentials.rememberMe);
   }
-  if (Storage.session.get(AUTHENTICATION_TOKEN_KEY)) {
-    Storage.session.remove(AUTHENTICATION_TOKEN_KEY);
-  }
+  dispatch(getSession());
 };
 
 export const logout: () => AppThunk = () => dispatch => {
-  clearAuthToken();
+  clearAuthenticationToken();
   dispatch(logoutSession());
 };
 
-export const clearAuthentication = messageKey => dispatch => {
-  clearAuthToken();
-  dispatch(authError(messageKey));
+export const clearAuthentication = messageKey => (dispatch, getState) => {
+  clearAuthenticationToken();
+  // Only a session that was authenticated has expired: a later 401 keeps the message of the first one.
+  if (getState().authentication?.isAuthenticated) {
+    dispatch(authError(messageKey));
+  }
   dispatch(clearAuth());
 };
 
@@ -96,15 +83,11 @@ export const AuthenticationSlice = createSlice({
   initialState,
   reducers: {
     logoutSession() {
-      return {
-        ...initialState,
-        showModalLogin: true,
-      };
+      return initialState;
     },
     authError(state, action) {
       return {
         ...state,
-        showModalLogin: true,
         redirectMessage: action.payload,
       };
     },
@@ -112,7 +95,6 @@ export const AuthenticationSlice = createSlice({
       return {
         ...state,
         loading: false,
-        showModalLogin: true,
         isAuthenticated: false,
       };
     },
@@ -122,22 +104,20 @@ export const AuthenticationSlice = createSlice({
       .addCase(authenticate.rejected, (state, action) => ({
         ...initialState,
         errorMessage: action.error.message!,
-        showModalLogin: true,
         loginError: true,
       }))
       .addCase(authenticate.fulfilled, state => ({
         ...state,
         loading: false,
         loginError: false,
-        showModalLogin: false,
         loginSuccess: true,
+        redirectMessage: null as unknown as string,
       }))
       .addCase(getAccount.rejected, (state, action) => ({
         ...state,
         loading: false,
         isAuthenticated: false,
         sessionHasBeenFetched: true,
-        showModalLogin: true,
         errorMessage: action.error.message!,
       }))
       .addCase(getAccount.fulfilled, (state, action) => {

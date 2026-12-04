@@ -1,58 +1,60 @@
 package io.github.jhipster.sample.web.rest;
 
+import static io.github.jhipster.sample.domain.BankAccountTestSamples.*;
+import static io.github.jhipster.sample.domain.LabelTestSamples.*;
 import static io.github.jhipster.sample.domain.OperationAsserts.*;
-import static io.github.jhipster.sample.web.rest.TestUtil.createUpdateProxyForBean;
-import static io.github.jhipster.sample.web.rest.TestUtil.sameNumber;
+import static io.github.jhipster.sample.test.util.TestUtil.convertObjectToPartialUpdateBody;
+import static io.github.jhipster.sample.test.util.TestUtil.createUpdateProxyForBean;
+import static io.github.jhipster.sample.test.util.TestUtil.sameNumber;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasItem;
-import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import io.github.jhipster.sample.IntegrationTest;
 import io.github.jhipster.sample.domain.Operation;
+import io.github.jhipster.sample.repository.BankAccountRepository;
+import io.github.jhipster.sample.repository.LabelRepository;
 import io.github.jhipster.sample.repository.OperationRepository;
 import io.github.jhipster.sample.service.dto.OperationDTO;
 import io.github.jhipster.sample.service.mapper.OperationMapper;
 import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.Random;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.data.domain.PageImpl;
-import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Integration tests for the {@link OperationResource} REST controller.
  */
 @IntegrationTest
-@ExtendWith(MockitoExtension.class)
 @AutoConfigureMockMvc
 @WithMockUser
 class OperationResourceIT {
 
-    private static final Instant DEFAULT_DATE = Instant.ofEpochMilli(0L);
-    private static final Instant UPDATED_DATE = Instant.ofEpochMilli(1577000884780L);
+    private static final Instant DEFAULT_DATE = Instant.parse("2015-08-05T06:12:00.000Z");
+    private static final Instant UPDATED_DATE = Instant.parse("2015-08-05T12:05:00.000Z");
 
-    private static final String DEFAULT_DESCRIPTION = "AAAAAAAAAA";
-    private static final String UPDATED_DESCRIPTION = "BBBBBBBBBB";
+    private static final String DEFAULT_DESCRIPTION = "frightened";
+    private static final String UPDATED_DESCRIPTION = "aware spark mysteriously";
 
-    private static final BigDecimal DEFAULT_AMOUNT = new BigDecimal(1);
-    private static final BigDecimal UPDATED_AMOUNT = new BigDecimal(2);
+    private static final BigDecimal DEFAULT_AMOUNT = new BigDecimal("5779.65");
+    private static final BigDecimal UPDATED_AMOUNT = new BigDecimal("25024.64");
 
     private static final String ENTITY_API_URL = "/api/operations";
     private static final String ENTITY_API_URL_ID = ENTITY_API_URL + "/{id}";
@@ -66,9 +68,6 @@ class OperationResourceIT {
     @Autowired
     private OperationRepository operationRepository;
 
-    @Mock
-    private OperationRepository operationRepositoryMock;
-
     @Autowired
     private OperationMapper operationMapper;
 
@@ -81,6 +80,12 @@ class OperationResourceIT {
     private Operation operation;
 
     private Operation insertedOperation;
+
+    @Autowired
+    private BankAccountRepository bankAccountRepository;
+
+    @Autowired
+    private LabelRepository labelRepository;
 
     /**
      * Create an entity for this test.
@@ -159,6 +164,30 @@ class OperationResourceIT {
 
     @Test
     @Transactional
+    void patchOperationWithOutOfRangeId() throws Exception {
+        // Initialize the database
+        insertedOperation = operationRepository.saveAndFlush(operation);
+
+        long databaseSizeBeforeUpdate = getRepositoryCount();
+
+        // An id out of the range of its type is not the id of the url, even if it wraps around to it
+        var patchJson = om.createObjectNode();
+        patchJson.put("id", java.math.BigInteger.valueOf(insertedOperation.getId()).add(java.math.BigInteger.ONE.shiftLeft(64)));
+
+        restOperationMockMvc
+            .perform(
+                patch(ENTITY_API_URL_ID, insertedOperation.getId())
+                    .contentType("application/merge-patch+json")
+                    .content(om.writeValueAsBytes(patchJson))
+            )
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value("error.idinvalid"));
+
+        assertSameRepositoryCount(databaseSizeBeforeUpdate);
+    }
+
+    @Test
+    @Transactional
     void checkDateIsRequired() throws Exception {
         long databaseSizeBeforeTest = getRepositoryCount();
         // set the field null
@@ -191,6 +220,26 @@ class OperationResourceIT {
         assertSameRepositoryCount(databaseSizeBeforeTest);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = { "date", "amount" })
+    @Transactional
+    void checkFieldIsRequiredOnPatch(String fieldName) throws Exception {
+        // Initialize the database
+        insertedOperation = operationRepository.saveAndFlush(operation);
+
+        // Patch the field to null, which fails.
+        ObjectNode operationDTOPatch = om.valueToTree(operationMapper.toDto(operation));
+        operationDTOPatch.putNull(fieldName);
+
+        restOperationMockMvc
+            .perform(
+                patch(ENTITY_API_URL_ID, operation.getId())
+                    .contentType("application/merge-patch+json")
+                    .content(om.writeValueAsBytes(operationDTOPatch))
+            )
+            .andExpect(status().isBadRequest());
+    }
+
     @Test
     @Transactional
     void getAllOperations() throws Exception {
@@ -208,21 +257,35 @@ class OperationResourceIT {
             .andExpect(jsonPath("$.[*].amount").value(hasItem(sameNumber(DEFAULT_AMOUNT))));
     }
 
-    @SuppressWarnings({ "unchecked" })
-    void getAllOperationsWithEagerRelationshipsIsEnabled() throws Exception {
-        when(operationRepositoryMock.findAllWithEagerRelationships(any())).thenReturn(new PageImpl(new ArrayList<>()));
-
-        restOperationMockMvc.perform(get(ENTITY_API_URL + "?eagerload=true")).andExpect(status().isOk());
-
-        verify(operationRepositoryMock, times(1)).findAllWithEagerRelationships(any());
+    @Test
+    @Transactional
+    void getAllOperationsSortedByWhatIsNotAProperty() throws Exception {
+        restOperationMockMvc
+            .perform(get(ENTITY_API_URL + "?sort=doesNotExist,asc"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value("error.notsortable"));
     }
 
-    @SuppressWarnings({ "unchecked" })
-    void getAllOperationsWithEagerRelationshipsIsNotEnabled() throws Exception {
-        when(operationRepositoryMock.findAllWithEagerRelationships(any())).thenReturn(new PageImpl(new ArrayList<>()));
+    @Test
+    @Transactional
+    void getAllOperationsSortedByWhatIsNotAPropertyOfARelationship() throws Exception {
+        restOperationMockMvc
+            .perform(get(ENTITY_API_URL + "?sort=bankAccount.doesNotExist,asc"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value("error.notsortable"));
+    }
 
-        restOperationMockMvc.perform(get(ENTITY_API_URL + "?eagerload=false")).andExpect(status().isOk());
-        verify(operationRepositoryMock, times(1)).findAll(any(Pageable.class));
+    @Test
+    @Transactional
+    void getAllOperationsWithoutEagerRelationships() throws Exception {
+        // Initialize the database
+        insertedOperation = operationRepository.saveAndFlush(operation);
+
+        // Get all the operationList without loading the relationships
+        restOperationMockMvc
+            .perform(get(ENTITY_API_URL + "?eagerload=false&sort=id,desc"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.[*].id").value(hasItem(operation.getId().intValue())));
     }
 
     @Test
@@ -308,7 +371,7 @@ class OperationResourceIT {
         // Create the Operation
         OperationDTO operationDTO = operationMapper.toDto(operation);
 
-        // If url ID doesn't match entity ID, it will throw BadRequestAlertException
+        // If URL ID doesn't match entity ID, it will throw BadRequestAlertException
         restOperationMockMvc
             .perform(
                 put(ENTITY_API_URL_ID, longCount.incrementAndGet())
@@ -330,13 +393,65 @@ class OperationResourceIT {
         // Create the Operation
         OperationDTO operationDTO = operationMapper.toDto(operation);
 
-        // If url ID doesn't match entity ID, it will throw BadRequestAlertException
+        // If URL ID doesn't match entity ID, it will throw BadRequestAlertException
         restOperationMockMvc
             .perform(put(ENTITY_API_URL).contentType(MediaType.APPLICATION_JSON).content(om.writeValueAsBytes(operationDTO)))
             .andExpect(status().isMethodNotAllowed());
 
         // Validate the Operation in the database
         assertSameRepositoryCount(databaseSizeBeforeUpdate);
+    }
+
+    @Test
+    @Transactional
+    void shouldNotUpdateRelatedEntitiesThroughOperation() throws Exception {
+        // Persist the related entities and a operation related to them
+        var relatedBankAccount = BankAccountResourceIT.createUpdatedEntity();
+        em.persist(relatedBankAccount);
+        var relatedBankAccountValue = relatedBankAccount.getName();
+        operation.setBankAccount(relatedBankAccount);
+        var relatedLabel = LabelResourceIT.createUpdatedEntity();
+        em.persist(relatedLabel);
+        var relatedLabelValue = relatedLabel.getLabel();
+        operation.setLabels(new HashSet<>(Set.of(relatedLabel)));
+        em.flush();
+        insertedOperation = operationRepository.saveAndFlush(operation);
+
+        // Each nested related object carries another value, which must stay in the request
+        var relatedBankAccountJson = om.createObjectNode();
+        relatedBankAccountJson.set("id", om.valueToTree(relatedBankAccount.getId()));
+        relatedBankAccountJson.set("name", om.valueToTree(getBankAccountSample2().getName()));
+        var relatedLabelJson = om.createObjectNode();
+        relatedLabelJson.set("id", om.valueToTree(relatedLabel.getId()));
+        relatedLabelJson.set("label", om.valueToTree(getLabelSample2().getLabel()));
+
+        ObjectNode updateJson = om.valueToTree(operationMapper.toDto(insertedOperation));
+        updateJson.set("bankAccount", relatedBankAccountJson);
+        updateJson.set("labels", om.createArrayNode().add(relatedLabelJson));
+        restOperationMockMvc
+            .perform(
+                put(ENTITY_API_URL_ID, insertedOperation.getId())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(om.writeValueAsBytes(updateJson))
+            )
+            .andExpect(status().isOk());
+
+        var patchJson = om.createObjectNode();
+        patchJson.set("id", om.valueToTree(insertedOperation.getId()));
+        patchJson.set("bankAccount", relatedBankAccountJson);
+        patchJson.set("labels", om.createArrayNode().add(relatedLabelJson));
+        restOperationMockMvc
+            .perform(
+                patch(ENTITY_API_URL_ID, insertedOperation.getId())
+                    .contentType("application/merge-patch+json")
+                    .content(om.writeValueAsBytes(patchJson))
+            )
+            .andExpect(status().isOk());
+
+        em.flush();
+        em.clear();
+        assertThat(bankAccountRepository.findById(relatedBankAccount.getId()).orElseThrow().getName()).isEqualTo(relatedBankAccountValue);
+        assertThat(labelRepository.findById(relatedLabel.getId()).orElseThrow().getLabel()).isEqualTo(relatedLabelValue);
     }
 
     @Test
@@ -357,7 +472,7 @@ class OperationResourceIT {
             .perform(
                 patch(ENTITY_API_URL_ID, partialUpdatedOperation.getId())
                     .contentType("application/merge-patch+json")
-                    .content(om.writeValueAsBytes(partialUpdatedOperation))
+                    .content(convertObjectToPartialUpdateBody(om, partialUpdatedOperation))
             )
             .andExpect(status().isOk());
 
@@ -388,7 +503,7 @@ class OperationResourceIT {
             .perform(
                 patch(ENTITY_API_URL_ID, partialUpdatedOperation.getId())
                     .contentType("application/merge-patch+json")
-                    .content(om.writeValueAsBytes(partialUpdatedOperation))
+                    .content(convertObjectToPartialUpdateBody(om, partialUpdatedOperation))
             )
             .andExpect(status().isOk());
 
@@ -429,7 +544,7 @@ class OperationResourceIT {
         // Create the Operation
         OperationDTO operationDTO = operationMapper.toDto(operation);
 
-        // If url ID doesn't match entity ID, it will throw BadRequestAlertException
+        // If URL ID doesn't match entity ID, it will throw BadRequestAlertException
         restOperationMockMvc
             .perform(
                 patch(ENTITY_API_URL_ID, longCount.incrementAndGet())
@@ -451,7 +566,7 @@ class OperationResourceIT {
         // Create the Operation
         OperationDTO operationDTO = operationMapper.toDto(operation);
 
-        // If url ID doesn't match entity ID, it will throw BadRequestAlertException
+        // If URL ID doesn't match entity ID, it will throw BadRequestAlertException
         restOperationMockMvc
             .perform(patch(ENTITY_API_URL).contentType("application/merge-patch+json").content(om.writeValueAsBytes(operationDTO)))
             .andExpect(status().isMethodNotAllowed());

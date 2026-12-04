@@ -1,15 +1,16 @@
-import React, { useEffect } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Button, Col, Row } from 'react-bootstrap';
 import { Translate, ValidatedField, ValidatedForm, isNumber, translate } from 'react-jhipster';
 import { Link, useNavigate, useParams } from 'react-router';
 
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 
+import { getFieldErrorMessage } from 'app/config/notification-middleware';
 import { useAppDispatch, useAppSelector } from 'app/config/store';
 import { getEntities as getBankAccounts } from 'app/entities/bank-account/bank-account.reducer';
 import { getEntities as getLabels } from 'app/entities/label/label.reducer';
-import { convertDateTimeFromServer, convertDateTimeToServer, displayDefaultDateTime } from 'app/shared/util/date-utils';
-import { mapIdList } from 'app/shared/util/entity-utils';
+import { convertDateTimeFromServer, convertDateTimeToServer } from 'app/shared/util/date-utils';
+import { leaveWhenNotFound, mapIdList } from 'app/shared/util/entity-utils';
 
 import { createEntity, getEntity, updateEntity } from './operation.reducer';
 
@@ -27,6 +28,17 @@ export const OperationUpdate = () => {
   const loading = useAppSelector(state => state.operation.loading);
   const updating = useAppSelector(state => state.operation.updating);
   const updateSuccess = useAppSelector(state => state.operation.updateSuccess);
+  const fieldErrors = useAppSelector(state => state.operation.fieldErrors);
+  // The fields changed since the server refused them, whose rules show again.
+  const [changedFields, setChangedFields] = useState<string[]>([]);
+  // A field the server refused is marked invalid, with the message of its error, until its value changes.
+  const serverErrorProps = (name: string) => {
+    const fieldError = changedFields.includes(name) ? undefined : fieldErrors?.find(({ field }) => field === name);
+    return {
+      error: fieldError ? { type: 'server', message: getFieldErrorMessage(fieldError) } : undefined,
+      onChange: () => setChangedFields(fields => [...fields, name]),
+    };
+  };
 
   const handleClose = () => {
     navigate('/operation');
@@ -34,7 +46,7 @@ export const OperationUpdate = () => {
 
   useEffect(() => {
     if (!isNew) {
-      dispatch(getEntity(id));
+      dispatch(getEntity(id)).unwrap().catch(leaveWhenNotFound(navigate));
     }
 
     dispatch(getBankAccounts({}));
@@ -48,19 +60,18 @@ export const OperationUpdate = () => {
   }, [updateSuccess]);
 
   const saveEntity = values => {
-    if (values.id !== undefined && typeof values.id !== 'number') {
-      values.id = Number(values.id);
-    }
-    values.date = convertDateTimeToServer(values.date);
-    if (values.amount !== undefined && typeof values.amount !== 'number') {
-      values.amount = Number(values.amount);
+    setChangedFields([]);
+    // A field left blank is sent without a value: an empty text is not one of its values.
+    values.date = convertDateTimeToServer(values.date) ?? undefined;
+    if (typeof values.amount === 'string') {
+      values.amount = values.amount === '' ? undefined : Number(values.amount);
     }
 
     const entity = {
       ...operationEntity,
       ...values,
       bankAccount: bankAccounts.find(it => it.id.toString() === values.bankAccount?.toString()),
-      labels: mapIdList(values.labels),
+      labels: mapIdList(values.labels, Number),
     };
 
     if (isNew) {
@@ -70,17 +81,19 @@ export const OperationUpdate = () => {
     }
   };
 
-  const defaultValues = () =>
-    isNew
-      ? {
-          date: displayDefaultDateTime(),
-        }
-      : {
-          ...operationEntity,
-          date: convertDateTimeFromServer(operationEntity.date),
-          bankAccount: operationEntity?.bankAccount?.id,
-          labels: operationEntity?.labels?.map(e => e.id.toString()),
-        };
+  // The values change with the record only: the form is filled again only then.
+  const defaultValues = useMemo(
+    () =>
+      isNew
+        ? {}
+        : {
+            ...operationEntity,
+            date: convertDateTimeFromServer(operationEntity.date),
+            bankAccount: operationEntity?.bankAccount?.id,
+            labels: operationEntity?.labels?.map(e => e.id.toString()),
+          },
+    [isNew, operationEntity],
+  );
 
   return (
     <div>
@@ -98,7 +111,7 @@ export const OperationUpdate = () => {
           {loading ? (
             <p>Loading...</p>
           ) : (
-            <ValidatedForm mode="all" defaultValues={defaultValues()} onSubmit={saveEntity}>
+            <ValidatedForm mode="all" defaultValues={defaultValues} onSubmit={saveEntity}>
               {!isNew && (
                 <ValidatedField
                   name="id"
@@ -114,6 +127,7 @@ export const OperationUpdate = () => {
                 id="operation-date"
                 name="date"
                 data-cy="date"
+                {...serverErrorProps('date')}
                 type="datetime-local"
                 placeholder="YYYY-MM-DD HH:mm"
                 validate={{
@@ -125,6 +139,7 @@ export const OperationUpdate = () => {
                 id="operation-description"
                 name="description"
                 data-cy="description"
+                {...serverErrorProps('description')}
                 type="text"
               />
               <ValidatedField
@@ -132,6 +147,7 @@ export const OperationUpdate = () => {
                 id="operation-amount"
                 name="amount"
                 data-cy="amount"
+                {...serverErrorProps('amount')}
                 type="text"
                 validate={{
                   required: { value: true, message: translate('entity.validation.required') },
@@ -142,17 +158,16 @@ export const OperationUpdate = () => {
                 id="operation-bankAccount"
                 name="bankAccount"
                 data-cy="bankAccount"
+                {...serverErrorProps('bankAccount')}
                 label={translate('jhipsterSampleApplicationReactApp.operation.bankAccount')}
                 type="select"
               >
                 <option value="" key="0" />
-                {bankAccounts
-                  ? bankAccounts.map(otherEntity => (
-                      <option value={otherEntity.id} key={otherEntity.id}>
-                        {otherEntity.name}
-                      </option>
-                    ))
-                  : null}
+                {bankAccounts.map(otherEntity => (
+                  <option value={otherEntity.id} key={otherEntity.id}>
+                    {otherEntity.name}
+                  </option>
+                ))}
               </ValidatedField>
               <ValidatedField
                 label={translate('jhipsterSampleApplicationReactApp.operation.label')}
@@ -161,26 +176,23 @@ export const OperationUpdate = () => {
                 type="select"
                 multiple
                 name="labels"
+                {...serverErrorProps('labels')}
               >
                 <option value="" key="0" />
-                {labels
-                  ? labels.map(otherEntity => (
-                      <option value={otherEntity.id} key={otherEntity.id}>
-                        {otherEntity.label}
-                      </option>
-                    ))
-                  : null}
+                {labels.map(otherEntity => (
+                  <option value={otherEntity.id} key={otherEntity.id}>
+                    {otherEntity.label}
+                  </option>
+                ))}
               </ValidatedField>
-              <Button as={Link as any} id="cancel-save" data-cy="entityCreateCancelButton" to="/operation" replace variant="info">
-                <FontAwesomeIcon icon="arrow-left" />
+              <Link id="cancel-save" data-cy="entityCreateCancelButton" to="/operation" replace className="btn btn-secondary">
+                <FontAwesomeIcon icon="ban" />
                 &nbsp;
-                <span className="d-none d-md-inline">
-                  <Translate contentKey="entity.action.back">Back</Translate>
-                </span>
-              </Button>
+                <Translate contentKey="entity.action.cancel">Cancel</Translate>
+              </Link>
               &nbsp;
               <Button variant="primary" id="save-entity" data-cy="entityCreateSaveButton" type="submit" disabled={updating}>
-                <FontAwesomeIcon icon="save" />
+                <FontAwesomeIcon icon="floppy-disk" />
                 &nbsp;
                 <Translate contentKey="entity.action.save">Save</Translate>
               </Button>

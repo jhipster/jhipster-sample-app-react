@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button, Col, Row } from 'react-bootstrap';
 import { Translate, ValidatedField, ValidatedForm, translate } from 'react-jhipster';
 import { useSearchParams } from 'react-router';
@@ -6,6 +6,7 @@ import { useSearchParams } from 'react-router';
 import { toast } from 'react-toastify';
 
 import { useAppDispatch, useAppSelector } from 'app/config/store';
+import PageTitle from 'app/shared/layout/page-title';
 import PasswordStrengthBar from 'app/shared/layout/password/password-strength-bar';
 import { handlePasswordResetFinish, reset } from '../password-reset.reducer';
 
@@ -75,6 +76,7 @@ export const PasswordResetFinishPage = () => {
 
   return (
     <div>
+      <PageTitle title={translate('global.menu.account.password')} />
       <Row className="justify-content-center">
         <Col md="4">
           <h1>

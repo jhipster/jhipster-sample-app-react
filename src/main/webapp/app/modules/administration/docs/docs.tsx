@@ -1,9 +1,12 @@
 import './docs.scss';
 
-import React from 'react';
+import { translate } from 'react-jhipster';
+
+import PageTitle from 'app/shared/layout/page-title';
 
 const DocsPage = () => (
   <div>
+    <PageTitle title={translate('global.menu.admin.apidocs')} />
     <iframe
       src="../swagger-ui/index.html"
       width="100%"
