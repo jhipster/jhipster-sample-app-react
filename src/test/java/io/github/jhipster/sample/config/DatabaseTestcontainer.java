@@ -5,14 +5,14 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.DisposableBean;
 import org.springframework.beans.factory.InitializingBean;
 import org.testcontainers.containers.JdbcDatabaseContainer;
-import org.testcontainers.containers.MySQLContainer;
 import org.testcontainers.containers.output.Slf4jLogConsumer;
+import org.testcontainers.mysql.MySQLContainer;
 
 public class DatabaseTestcontainer implements SqlTestContainer, InitializingBean, DisposableBean {
 
     private static final Logger LOG = LoggerFactory.getLogger(DatabaseTestcontainer.class);
 
-    private MySQLContainer<?> databaseContainer;
+    private MySQLContainer databaseContainer;
 
     @Override
     public void destroy() {
@@ -24,7 +24,7 @@ public class DatabaseTestcontainer implements SqlTestContainer, InitializingBean
     @Override
     public void afterPropertiesSet() {
         if (null == databaseContainer) {
-            databaseContainer = (MySQLContainer) new MySQLContainer<>("mysql:26.7.0")
+            databaseContainer = new MySQLContainer("mysql:26.10.0")
                 .withDatabaseName("jhipsterSampleApplicationReact")
                 .withConfigurationOverride("conf/mysql")
                 .withLogConsumer(new Slf4jLogConsumer(LOG))
